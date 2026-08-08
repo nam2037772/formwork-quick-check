@@ -11,6 +11,11 @@
   },
   "devDependencies": {
     "happy-dom": "^20.11.1",
+    "playwright": "^1.62.1",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1",
+    "pdf-parse": "^2.4.5"
   }
 }

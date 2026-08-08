@@ -213,31 +213,85 @@ export function buildPanelFrameSteps(result) {
   const m = result?.members?.panelFrame;
   if (!m) return [];
   const P = result.pressure.designPressure;
+  const sec = m.section;
+  const spec = m.spec;
+  const L = m.span_mm;
+  const def = m.deflection?.detail;
 
-  return [
+  const steps = [
+    {
+      label: '단면성능 · 허용휨응력',
+      formula: 'KDS 21 50 00 표 2.2-4 (강제 틀 합판 거푸집의 성능) 등재값',
+      substitution: `${spec.label} — ${spec.steelGrade} ${spec.dimension}`,
+      result: `Z = ${int(sec.Z)} mm³ · I = ${int(sec.I)} mm⁴ · fb = ${n1(spec.fb)} MPa`,
+      note: `탄성계수 E = ${int(sec.E)} MPa (KDS 14 30 05 표 3.3-6 강과 주강의 탄성계수)`,
+    },
     {
       label: '선하중 w',
-      formula: 'w = P × 패널 폭',
+      formula: 'w = P × 부담폭 (패널 폭)',
       substitution: `${n3(P)} kN/m² × ${n3(m.tributaryWidth_mm / 1000)} m`,
       result: `${n3(m.lineLoad_Nmm)} N/mm`,
+      note: m.tributaryNote,
     },
     {
       label: '지간 L',
       formula: 'L = 띠장 수직간격',
-      substitution: `띠장 수직간격 = ${len(m.span_mm)} mm`,
-      result: `${len(m.span_mm)} mm`,
+      substitution: `띠장 수직간격 = ${len(L)} mm`,
+      result: `${len(L)} mm`,
+      note: `해석모델: ${m.model}`,
     },
     {
-      label: '단면성능 · 허용응력',
-      formula: '제조사 성능표 또는 공인시험성적서 값',
-      substitution: m.pending.required.join(' / '),
-      result: PENDING_TEXT,
-      status: 'PENDING',
-      comparison: '판정 불가 — 임의 성능값을 가정하지 않는다',
-      ratio: '응력비 산정 불가',
-      note: m.pending.action,
+      label: '최대 휨모멘트 M',
+      formula: 'M = w L² / 8',
+      substitution: `${n3(m.lineLoad_Nmm)} × ${len(L)}² / 8`,
+      result: `${int(m.M)} N·mm`,
+    },
+    {
+      label: '휨응력 fb',
+      formula: 'fb = M / Z',
+      substitution: `${int(m.M)} / ${int(sec.Z)}`,
+      result: `${n3(m.bending.actual)} MPa`,
+      allowable: `${n2(m.bending.allowable)} MPa`,
+      ...verdictOf(m.bending),
     },
   ];
+
+  if (def) {
+    steps.push({
+      label: '허용 처짐 δa',
+      formula: 'δa = min(상대변형 L/n , 절대변형 한계)',
+      substitution: `min(${len(L)} / ${len(def.relativeDivisor)} , ${n2(def.absolute)})`,
+      result: `${n3(def.value)} mm`,
+      note: `${def.label} — ${def.governing} 지배`,
+    });
+  }
+
+  steps.push(
+    {
+      label: '처짐 δ',
+      formula: 'δ = 5 w L⁴ / (384 E I)',
+      substitution: `5 × ${n3(m.lineLoad_Nmm)} × ${len(L)}⁴ / (384 × ${int(sec.E)} × ${int(sec.I)})`,
+      result: `${n3(m.delta)} mm`,
+      allowable: `${n3(m.deflection.allowable)} mm`,
+      ...verdictOf(m.deflection, { fmtAllow: n3, ratioLabel: '처짐비' }),
+    },
+    {
+      label: '전단 검토',
+      formula: '— 미검토 —',
+      substitution: '표 2.2-4 는 단면적 A 와 허용전단응력을 규정하지 않음',
+      result: '검토하지 않음',
+      note: m.shearNote,
+    },
+    {
+      label: '허용 최대 띠장 수직간격',
+      formula: '별도 역산식 없이 위 검토식을 그대로 역산 (응력비 = 1.0 이 되는 지간)',
+      substitution: `현재 ${int(m.actualSpacing_mm)} mm`,
+      result: `${int(m.allowableSpacing_mm)} mm 이하`,
+      note: `현재 배치 지배항목: ${WALL_GOVERNING_LABELS[m.governingCheck] ?? m.governingCheck} (응력비 ${pct(m.utilization)})`,
+    },
+  );
+
+  return steps;
 }
 
 // ─────────────────────────────────────────────────────────────

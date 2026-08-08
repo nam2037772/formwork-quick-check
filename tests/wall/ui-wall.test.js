@@ -81,9 +81,10 @@ describe('벽체 화면 초기 상태', () => {
     expect($('wall-result').hidden).toBe(true);
   });
 
-  it('띠장 허용응력은 비어 있고 미확정임을 알린다', () => {
+  it('띠장 허용응력은 비어 있고 적용될 프리셋 값을 알린다', () => {
     expect($('wallWaleFb').value).toBe('');
-    expect($('wallWaleFb').placeholder).toBe('미확정');
+    expect($('wallWaleFb').placeholder).toContain('181.5');
+    expect($('wallWaleFb').placeholder).toContain('SGT275');
   });
 });
 
@@ -125,14 +126,15 @@ describe('벽체 구조검토 실행', () => {
     expect(t).toContain('하한 30·Cw');
   });
 
-  it('부재 4종의 판정이 한 화면에 나온다', () => {
+  it('판정 가능한 부재 4종 + 참고검토 1종이 한 화면에 나온다', () => {
     submitWall();
     const items = $('wall-result').querySelectorAll('.summary li');
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     const t = $('wall-result').querySelector('.summary').textContent;
-    for (const name of ['유로폼 면판', '유로폼 세로프레임', '수평 띠장', '폼타이']) {
+    for (const name of ['유로폼 세로프레임', '수평 띠장', '폼타이', '유로폼 패널', '유로폼 면판']) {
       expect(t, `요약에 "${name}" 누락`).toContain(name);
     }
+    expect(t).toContain('참고검토');
   });
 
   it('폼타이 부담면적·작용력·허용값·사용률을 모두 보여준다', () => {
@@ -145,30 +147,32 @@ describe('벽체 구조검토 실행', () => {
     expect(t).not.toContain('4000 kg');
   });
 
-  it('근거값이 미확정인 부재는 검토보류로 표시한다 (억지 PASS 없음)', () => {
+  it('확정된 기준초과를 "확인 필요"로 뭉개지 않고 별도로 드러낸다', () => {
     submitWall();
     const box = $('wall-result');
-    const pending = [...box.querySelectorAll('.summary li')].filter((li) => li.className.includes('PENDING'));
-    expect(pending.length).toBe(1); // 유로폼 세로프레임
-    expect(box.textContent).toContain('검토보류');
-    expect(box.querySelector('.pending-note')).toBeTruthy();
-    expect(box.textContent).toContain('성능값 확인 필요');
+    // 판정 가능한 부재는 모두 만족하지만 면판 참고검토가 초과 → 적정으로 표시하지 않는다
+    expect(box.querySelector('.verdict').className).toContain('EXCEEDS');
+    expect(box.textContent).toContain('기준 초과 항목 있음');
+    expect(box.querySelector('.verdict-exceed')).toBeTruthy();
+    expect(box.textContent).toContain('이미 확인된 기준 초과');
+    expect(box.textContent).toContain('제품자료 확인 필요');
   });
 
   it('띠장 허용응력을 입력하면 띠장이 사용자 입력값으로 판정된다', () => {
     submitWall();
-    const before = [...$('wall-result').querySelectorAll('.summary li')][2];
+    const before = [...$('wall-result').querySelectorAll('.summary li')][0]; // 0번째가 띠장
     expect(before.className).toContain('PASS');
 
     setValue('wallWaleFb', 190);
     setValue('wallWaleFs', 110);
     submitWall();
-    const after = [...$('wall-result').querySelectorAll('.summary li')][2];
+    const after = [...$('wall-result').querySelectorAll('.summary li')][0];
     expect(after.className).toContain('PASS');
     expect(after.textContent).toContain('적정');
   });
 
   it('부적정 부재가 있으면 종합판정이 부적정이고 개선안이 붙는다', () => {
+    setValue('wallTieSpacingH', 2000); // 의도적 부적정 유발
     submitWall();
     const box = $('wall-result');
     expect(box.querySelector('.verdict').className).toContain('FAIL');
@@ -309,5 +313,27 @@ describe('MVP 범위를 넘어서지 않는다', () => {
     for (const banned of ['작성자', '검토자', '구조검토자', '구조기술사', '기술사']) {
       expect(doc, `금지 표현 "${banned}" 사용됨`).not.toContain(banned);
     }
+  });
+
+  // ── 2026-08 감사 회귀 고정: 내부 검증태그 비노출 ────────────────
+  it('내부 검증태그(candidate/derived/verified/pending)를 화면·보고서에 노출하지 않는다', () => {
+    submitWall();
+    const doc = document.body.textContent;
+    for (const banned of ['candidate', 'derived', 'verified', 'pending']) {
+      expect(doc, `내부 태그 "${banned}" 노출됨`).not.toContain(banned);
+      expect(doc.toLowerCase(), `내부 태그 "${banned}" 노출됨`).not.toContain(banned);
+    }
+  });
+
+  it('근거값 검증상태 범례를 보고서에 싣지 않는다', () => {
+    submitWall();
+    expect(document.body.textContent).not.toContain('근거값 검증상태');
+  });
+
+  it('불확실한 값은 평이한 한국어로 안내한다', () => {
+    submitWall();
+    const doc = document.body.textContent;
+    expect(doc).toContain('제품자료 확인 필요');
+    expect(doc).toContain('현장에서 반드시 확인할 값');
   });
 });

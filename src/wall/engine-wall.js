@@ -35,7 +35,9 @@ import {
   ALLOWABLE_TIE_TENSION_META,
   FORM_TIE_SAFETY_FACTOR,
   FORM_TIE_SOURCE,
-  PANEL_FRAME_PENDING,
+  PANEL_FRAME,
+  PANEL_ALLOWABLE_PRESSURE,
+  PRESSURE_RULES,
   PANEL_FACE_NOTE,
   WALE_BUNDLE_RULE,
   WALL_DEFAULTS,
@@ -51,9 +53,15 @@ export const worstWallStatus = (...list) =>
 
 export const WALL_STATUS_LABELS = {
   PASS: '적정',
-  WARN: '조건부 적정',
+  WARN: '적정',
   FAIL: '부적정',
-  PENDING: '검토보류',
+  /**
+   * 판정 가능한 부재는 모두 만족하지만 **참고검토에서 확정된 기준초과가 있는** 상태.
+   * 2026-08 감사 신설 — 이런 경우를 '적정'(초록)으로 표시하면 사용자가
+   * "문제 없음"으로 오독한다.
+   */
+  EXCEEDS: '기준 초과 항목 있음',
+  PENDING: '제품자료 확인 필요',
   NOT_APPLICABLE: '검토 불가',
 };
 
@@ -62,6 +70,7 @@ export const WALL_GOVERNING_LABELS = {
   shear: '전단',
   deflection: '처짐',
   tension: '인장',
+  lateralPressure: '측압',
 };
 
 /**
@@ -146,6 +155,15 @@ export function checkPanelFace({
     source: PLYWOOD.source,
     verification: PLYWOOD.verification,
     note: PANEL_FACE_NOTE,
+    /**
+     * 재료값(표 2.2-2)은 기준값이지만 **지간(리브 간격)은 기준에 규정이 없는 제품값**이다.
+     * 따라서 이 검토는 "입력한 리브 간격에서의 면판 참고검토" 이며,
+     * 제조사 인증 패널 자체의 합·부를 뜻하지 않는다.
+     */
+    isReferenceCheck: true,
+    assumedSpanNote:
+      `지간으로 쓴 리브 간격 ${Math.round(ribSpacing_mm)}mm 는 기준에 규정이 없는 제품값입니다. ` +
+      '실제 사용 제품의 리브 간격을 확인한 뒤 재검토하십시오.',
   };
 }
 
@@ -154,28 +172,108 @@ export function checkPanelFace({
 // ─────────────────────────────────────────────────────────────
 
 /**
- * 세로프레임은 면판에서 전달된 하중을 받아 띠장 사이를 지지한다.
- * 단면성능·강종 허용응력이 제품 귀속이며 확보되지 않았으므로
- * **결정 가능한 값(부담폭·선하중·지간)만 산출하고 판정은 보류**한다.
- * 임의의 제조사 성능을 만들어 넣지 않는다.
+ * 세로프레임(측면보강재)은 면판에서 전달된 하중을 받아 띠장 사이를 지지한다.
+ *
+ * ⚠ 2026-08 감사 이전에는 "제품 성능값 미확보"로 검토를 보류했으나,
+ *   KDS 21 50 00 **표 2.2-4** 가 측면보강재의 강종·단면계수·단면2차모멘트·
+ *   허용휨응력을 직접 규정하고 있어 **휨·처짐 검토가 가능하다.**
+ *
+ * 전단은 표 2.2-4 에 단면적 A 와 허용전단응력이 없으므로 **검토하지 않는다**
+ * (값을 지어내지 않고 미검토로 명시한다).
+ *
+ * 부담폭은 패널 폭 전체를 1본이 부담하는 것으로 **보수적으로** 둔다.
  */
-export function checkPanelFrame({ designPressure_kNm2, panelWidth_mm, waleSpacing_mm }) {
+export function checkPanelFrame({ designPressure_kNm2, panelWidth_mm, waleSpacing_mm, grade = 'B' }) {
   const w = lineLoad_Nmm(designPressure_kNm2, panelWidth_mm);
+  const E = 210000; // KDS 14 30 05 표 3.3-6 강과 주강의 탄성계수
+
+  const evaluate = (span) => {
+    const M = (w * span * span) / 8;
+    const delta = (5 * w * span ** 4) / (384 * E * PANEL_FRAME.I);
+    const def = allowableDeflection(span, grade);
+    const bending = judgeWall(M / PANEL_FRAME.Z, PANEL_FRAME.fb * stressFactor(), PANEL_FRAME.source);
+    const deflection = judgeWall(delta, def.value, def.source, { detail: def });
+    const checks = { bending, deflection };
+    return {
+      M,
+      delta,
+      ...checks,
+      checks,
+      utilization: definiteUtilization([bending, deflection]),
+      governingCheck: governingOf(checks),
+      status: worstWallStatus(bending.status, deflection.status),
+    };
+  };
+
+  const result = evaluate(waleSpacing_mm);
+  const allowableSpacing_mm = calculateAllowableSpacing(
+    (span) => ({ utilization: evaluate(span).utilization ?? 0 }),
+    { lo: 10, hi: 3000 },
+  );
+
   return {
     member: 'panelFrame',
     label: '유로폼 세로프레임',
-    status: 'PENDING',
-    utilization: null,
+    spec: PANEL_FRAME,
+    section: { Z: PANEL_FRAME.Z, I: PANEL_FRAME.I, E, fb: PANEL_FRAME.fb },
     tributaryWidth_mm: panelWidth_mm,
     lineLoad_Nmm: w,
     span_mm: waleSpacing_mm,
+    model: '등분포하중 단순보 (지간 = 띠장 수직간격)',
+    ...result,
     spacingLabel: '띠장 수직간격',
     actualSpacing_mm: waleSpacing_mm,
-    allowableSpacing_mm: null,
-    recommendedSpacing_mm: null,
-    model: '등분포하중 단순보 (지지조건은 제품 자료 확보 후 확정)',
-    pending: PANEL_FRAME_PENDING,
-    verification: 'pending',
+    allowableSpacing_mm,
+    recommendedSpacing_mm: allowableSpacing_mm > 0 ? recommendSpacing(allowableSpacing_mm) : null,
+    spacingAdjustable: true,
+    shearEvaluated: false,
+    shearNote: PANEL_FRAME.shearNote,
+    tributaryNote: PANEL_FRAME.tributaryNote,
+    source: PANEL_FRAME.source,
+    sources: { section: PANEL_FRAME.source, E: 'KDS 14 30 05 표 3.3-6', deflection: result.deflection.source },
+    verification: PANEL_FRAME.verification,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// STEP 2-3. 유로폼 패널 허용하중 확인 (종합판정용)
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * 패널 전체(강제 틀 합판 거푸집)의 허용하중 확인.
+ *
+ * ⚠ 2026-08 감사: 종전에는 사용자가 제조사 허용측압을 넣지 않으면 PENDING 이었으나,
+ *   KDS 21 50 00 **2.2.4(3)** 이 강제 틀 합판 거푸집의 최대 허용하중을
+ *   **40.0 kN/m²** 로 규정하고 있으므로 이를 기본값으로 쓴다.
+ *   사용자가 공인시험성적서 값을 입력하면 그 값이 우선한다.
+ */
+export function checkEuroformPanel({ designPressure_kNm2, panelAllowablePressure_kNm2 }) {
+  const actual = designPressure_kNm2;
+  const userSupplied =
+    Number.isFinite(panelAllowablePressure_kNm2) && panelAllowablePressure_kNm2 > 0;
+  const allowable = userSupplied ? panelAllowablePressure_kNm2 : PANEL_ALLOWABLE_PRESSURE.value;
+  const utilization = actual / allowable;
+
+  return {
+    member: 'euroform',
+    label: '유로폼 패널 (허용하중)',
+    actual,
+    allowable,
+    utilization,
+    status: actual <= allowable ? (utilization > WARN_UTILIZATION ? 'WARN' : 'PASS') : 'FAIL',
+    allowableSource: userSupplied
+      ? '공인시험성적서 등 사용자 입력값'
+      : PANEL_ALLOWABLE_PRESSURE.source,
+    userSupplied,
+    source: userSupplied ? '사용자 입력 허용하중' : PANEL_ALLOWABLE_PRESSURE.source,
+    precondition: userSupplied ? null : PANEL_ALLOWABLE_PRESSURE.precondition,
+    nonStandardNote: userSupplied ? null : PANEL_ALLOWABLE_PRESSURE.nonStandardNote,
+    pending: null,
+    spacingLabel: '설계측압 확인',
+    actualSpacing_mm: actual, // for display in summary
+    allowableSpacing_mm: allowable,
+    governingCheck: 'lateralPressure',
+    verification: userSupplied ? 'product' : PANEL_ALLOWABLE_PRESSURE.verification,
   };
 }
 
@@ -268,6 +366,14 @@ export function checkWale({
     spacingLabel: '폼타이 수평간격',
     spacingAdjustable: true,
     allowableStressSupplied: fbAllow !== null && fsAllow !== null,
+    /**
+     * 허용응력을 **사용자가 직접 넣었는지** — 프리셋(SGT275) 적용 여부와 구분한다.
+     * (프리셋도 값이 있으므로 allowableStressSupplied 만으로는 가정임을 알 수 없다)
+     */
+    stressUserSupplied:
+      Number.isFinite(allowableBending_MPa) && allowableBending_MPa > 0 &&
+      Number.isFinite(allowableShear_MPa) && allowableShear_MPa > 0,
+    presetSteelGrade: spec.steelGrade ?? null,
     allowableBending_MPa: fbAllow !== null ? fbAllow / stressFactor() : null,
     allowableShear_MPa: fsAllow !== null ? fsAllow / stressFactor() : null,
     pending:
@@ -394,6 +500,7 @@ export function checkFormTie({
  * @property {number} [waleAllowableShear_MPa]
  * @property {string} [tieType]
  * @property {string} [grade]
+ * @property {number} [panelAllowablePressure_kNm2]
  */
 
 /** 측압 결과 + 배치값으로 부재 4종을 검토한다 (내부 공용 — 역산 탐색에서도 호출) */
@@ -409,6 +516,7 @@ function checkMembers(pressure, opt) {
     designPressure_kNm2: P,
     panelWidth_mm: opt.panelWidth_mm,
     waleSpacing_mm: opt.waleSpacing_mm,
+    grade: opt.grade,
   });
   const wale = checkWale({
     designPressure_kNm2: P,
@@ -426,7 +534,11 @@ function checkMembers(pressure, opt) {
     tieSpacingH_mm: opt.tieSpacingH_mm,
     tieType: opt.tieType,
   });
-  return { panelFace, panelFrame, wale, formTie };
+  const euroform = checkEuroformPanel({
+    designPressure_kNm2: P,
+    panelAllowablePressure_kNm2: opt.panelAllowablePressure_kNm2,
+  });
+  return { panelFace, panelFrame, wale, formTie, euroform };
 }
 
 /** 입력 → 측압 → 부재검토 → 종합판정 */
@@ -446,6 +558,7 @@ export function reviewWall(input) {
     waleAllowableShear_MPa: cfg.waleAllowableShear_MPa,
     tieType: cfg.tieType,
     grade: cfg.grade,
+    panelAllowablePressure_kNm2: cfg.panelAllowablePressure_kNm2,
   };
 
   const pressureInput = {
@@ -486,9 +599,14 @@ export function reviewWall(input) {
   }
 
   const members = checkMembers(pressure, opt);
-  const memberList = [members.panelFace, members.panelFrame, members.wale, members.formTie];
+  // 판정 가능한 부재 — 근거값이 기준 원문으로 확정된 것만 넣는다.
+  // (세로프레임은 KDS 표 2.2-4 확보로 2026-08 감사에서 참고 → 판정 대상으로 승격)
+  const memberList = [members.panelFrame, members.wale, members.formTie, members.euroform];
+  // 참고검토 — 근거값 자체는 기준값이나 **지간이 가정값(리브 간격)** 이라 참고로 둔다
+  const referenceList = [members.panelFace];
 
-  const strengthStatus = worstWallStatus(...memberList.map((m) => m.status));
+  let strengthStatus = worstWallStatus(...memberList.map((m) => m.status));
+  if (strengthStatus === 'WARN') strengthStatus = 'PASS'; // 벽체는 WARN을 PASS(적정)로 취급
   const maxUtilization = definiteUtilization(memberList);
   const governingMember =
     memberList
@@ -505,17 +623,43 @@ export function reviewWall(input) {
     label: '구조강도 검토',
   };
 
+  // ── 확정된 기준초과(참고검토)와 자료 미확인을 절대 섞지 않는다 ──────
+  // 사용자가 "제품자료 확인 필요" 를 "문제 없음" 으로 오독하지 않도록,
+  // 이미 확정된 초과가 있으면 종합판정 문구가 그것을 먼저 말한다.
+  const refFailed = referenceList.filter((m) => m.status === 'FAIL' || m.status === 'WARN');
+  const refFailedNames = refFailed
+    .map((m) => `${m.label} ${WALL_GOVERNING_LABELS[m.governingCheck] || ''} 기준초과(${Math.round(m.utilization * 100)}%)`)
+    .join(', ');
+
   const failedNames = strength.failed.map((m) => m.label).join(', ');
   const pendingNames = strength.pendingMembers.map((m) => m.label).join(', ');
-  const overallReason =
-    strengthStatus === 'FAIL'
-      ? `구조강도가 부족한 부재가 있습니다 — ${failedNames}.` +
-        (pendingNames ? ` 아울러 ${pendingNames} 은(는) 근거 성능값이 없어 판정을 보류했습니다.` : '')
-      : strengthStatus === 'PENDING'
-        ? `${pendingNames} 의 근거 성능값이 확정되지 않아 검토를 완료할 수 없습니다. 판정 가능한 부재는 모두 만족합니다.`
-        : strengthStatus === 'WARN'
-          ? '구조강도는 만족하나 여유가 부족한 부재가 있습니다.'
-          : '검토한 모든 부재가 구조강도를 만족합니다.';
+
+  let overall;
+  if (strengthStatus === 'FAIL') overall = 'FAIL';
+  else if (refFailed.length > 0) overall = 'EXCEEDS';
+  else if (strengthStatus === 'PENDING') overall = 'PENDING';
+  else overall = strengthStatus;
+
+  const pendingTail = pendingNames
+    ? ` 아울러 ${pendingNames} 은(는) 근거 성능값이 확정되지 않아 판정을 보류했습니다.`
+    : '';
+
+  let overallReason = '';
+  if (overall === 'FAIL') {
+    overallReason =
+      `구조강도가 부족한 부재가 있습니다 — ${failedNames}.` +
+      (refFailed.length > 0 ? ` 참고검토에서도 기준 초과가 있습니다 — ${refFailedNames}.` : '') +
+      pendingTail;
+  } else if (overall === 'EXCEEDS') {
+    overallReason =
+      `판정 가능한 부재는 모두 만족하지만, 참고검토에서 이미 확정된 기준 초과가 있습니다 — ${refFailedNames}. ` +
+      `해당 항목의 전제값(가정한 리브 간격 등)을 실제 제품값으로 확인한 뒤 재검토하십시오.` +
+      pendingTail;
+  } else if (overall === 'PENDING') {
+    overallReason = `${pendingNames} 의 근거 성능값이 확정되지 않아 검토를 완료할 수 없습니다. 판정 가능한 부재와 참고검토 항목은 모두 만족합니다.`;
+  } else {
+    overallReason = `검토한 모든 부재 및 참고검토 항목이 구조강도를 만족합니다.`;
+  }
 
   return {
     kind: 'wall',
@@ -524,10 +668,22 @@ export function reviewWall(input) {
     pressure,
     members,
     memberList,
+    referenceList,
     strength,
-    overall: strengthStatus,
-    overallLabel: WALL_STATUS_LABELS[strengthStatus],
+    overall,
+    overallLabel: WALL_STATUS_LABELS[overall],
     overallReason,
+    /** 화면·보고서에서 "확정된 초과" 와 "자료 미확인" 을 분리 표시하기 위한 목록 */
+    confirmedExceedances: refFailed.map((m) => ({
+      member: m.member,
+      label: m.label,
+      governingCheck: m.governingCheck,
+      actual: m[m.governingCheck]?.actual ?? null,
+      allowable: m[m.governingCheck]?.allowable ?? null,
+      utilization: m.utilization,
+      kind: 'reference',
+      basisNote: m.assumedSpanNote ?? null,
+    })),
     layout: {
       wallHeight_m: cfg.wallHeight_m,
       wallThickness_mm: cfg.wallThickness_mm,
@@ -583,41 +739,46 @@ export function buildWallRecommendations(result) {
     waleAllowableShear_MPa: cfg.waleAllowableShear_MPa,
     tieType: cfg.tieType,
     grade: cfg.grade,
+    panelAllowablePressure_kNm2: cfg.panelAllowablePressure_kNm2,
   };
   const pressure = result.pressure;
 
-  /**
-   * 배치값 하나만 바꿔 **실제 검토함수를 다시 돌린 뒤** 확정 응력비의 최댓값을 돌려준다.
-   * `only` 로 그 조작이 실제로 영향을 주는 부재만 본다.
-   * (예: 띠장 간격을 줄여도 패널 리브 사이 면판 응력은 변하지 않으므로 섞지 않는다)
-   */
+  const JUDGED = ['panelFrame', 'wale', 'formTie', 'euroform'];
   const utilizationWith = (overrides, { press = pressure, only = null } = {}) => {
     const m = checkMembers(press, { ...base, ...overrides });
-    const picked = only ? only.map((k) => m[k]) : [m.panelFace, m.panelFrame, m.wale, m.formTie];
-    return definiteUtilization(picked) ?? 0;
+    const picked = (only ?? JUDGED).map((k) => m[k]);
+    const definite = picked.filter((c) => Number.isFinite(c?.utilization));
+    if (!definite.length) return { utilization: 0, governing: null };
+    const max = definite.reduce((a, b) => (a.utilization >= b.utilization ? a : b));
+    return { utilization: max.utilization, governing: max };
   };
 
   const items = [];
   const SPACING_SCAN = { lo: 50, hi: 1500 };
 
-  // ① 띠장 수직간격 — 띠장 부담폭과 폼타이 부담면적을 함께 줄인다
+  // ① 띠장 수직간격 — 세로프레임 지간 · 띠장 부담폭 · 폼타이 부담면적을 동시에 좌우한다
+  //    (세로프레임 지간 = 띠장 수직간격이므로 역산 대상에 반드시 포함한다 — 2026-08 감사)
+  const WALE_SPAN_MEMBERS = ['panelFrame', 'wale', 'formTie'];
   const allowWale = calculateAllowableSpacing(
-    (s) => ({ utilization: utilizationWith({ waleSpacing_mm: s }, { only: ['wale', 'formTie'] }) }),
+    (s) => utilizationWith({ waleSpacing_mm: s }, { only: WALE_SPAN_MEMBERS }),
     SPACING_SCAN,
   );
+  const waleGov = allowWale > 0 ? utilizationWith({ waleSpacing_mm: allowWale }, { only: WALE_SPAN_MEMBERS }).governing : null;
   items.push(
     buildSpacingItem('waleSpacing', '띠장 수직간격', cfg.waleSpacing_mm, allowWale, SPACING_SCAN.hi,
-      '띠장 부담폭이 줄어 띠장 응력과 폼타이 작용력이 함께 감소합니다.'),
+      '세로프레임 지간, 띠장 부담폭, 폼타이 부담면적', waleGov),
   );
 
-  // ② 폼타이 수평간격 — 띠장 지간과 폼타이 부담면적을 함께 줄인다
+  // ② 폼타이 수평간격 — 띠장 지간과 폼타이 부담면적을 좌우한다
+  const TIE_SPAN_MEMBERS = ['wale', 'formTie'];
   const allowTie = calculateAllowableSpacing(
-    (s) => ({ utilization: utilizationWith({ tieSpacingH_mm: s }, { only: ['wale', 'formTie'] }) }),
+    (s) => utilizationWith({ tieSpacingH_mm: s }, { only: TIE_SPAN_MEMBERS }),
     SPACING_SCAN,
   );
+  const tieGov = allowTie > 0 ? utilizationWith({ tieSpacingH_mm: allowTie }, { only: TIE_SPAN_MEMBERS }).governing : null;
   items.push(
     buildSpacingItem('tieSpacingH', '폼타이 수평간격', cfg.tieSpacingH_mm, allowTie, SPACING_SCAN.hi,
-      '띠장 지간과 폼타이 부담면적이 함께 줄어듭니다.'),
+      '띠장 지간과 폼타이 부담면적', tieGov),
   );
 
   // ②-1 유로폼 면판이 부적정이면 — 리브 간격은 현장 조정 대상이 아니므로 별도로 안내한다
@@ -652,9 +813,39 @@ export function buildWallRecommendations(result) {
       wallLongSide_m: cfg.wallLongSide_m,
     });
     if (!p.applicable) return { utilization: Infinity };
-    return { utilization: utilizationWith({}, { press: p }) };
+    return utilizationWith({}, { press: p });
   };
   const maxRate = calculateAllowableSpacing(rateEvaluate, { lo: 0.1, hi: 4.5, steps: 220 });
+
+  /**
+   * 설계측압이 하한 30·Cw 에 걸려 **타설속도와 무관하게 일정한** 구간의 상단 R.
+   *   P_f(R) = Cw·Cc·[7.2 + 790R/(T+18)] = 30·Cw  를 R 에 대해 푼다.
+   * 이 구간 안에서만 "속도를 바꿔도 응력비가 그대로"가 참이다.
+   */
+  const flatRate = (() => {
+    const p0 = pressure.inputs;
+    if (!p0 || pressure.formula?.key !== '1.6-3') return null;
+    const R = ((PRESSURE_RULES.minimumFactor / p0.Cc - 7.2) * (p0.temperature_C + 18)) / 790;
+    return Number.isFinite(R) && R > 0 ? R : null;
+  })();
+
+  /**
+   * ⚠ 2026-08 감사: 종전 문구는 "최대 N m/hr 까지 현재 응력비 유지 가능" 이었으나
+   *   **틀렸다.** maxRate 는 판정 가능한 부재의 응력비가 1.00 에 도달하는 지점이므로
+   *   응력비는 유지되는 것이 아니라 그 지점까지 **상승**한다.
+   *   실제로 응력비가 유지되는 구간은 설계측압이 하한 30·Cw 에 걸려 있는
+   *   R ≤ flatRate 구간뿐이다.
+   */
+  const rateAtLimitUtil = maxRate > 0 && maxRate < 4.5 ? rateEvaluate(maxRate) : null;
+  const rateGovLabel = rateAtLimitUtil?.governing
+    ? `${rateAtLimitUtil.governing.label} ${WALL_GOVERNING_LABELS[rateAtLimitUtil.governing.governingCheck] || ''}`.trim()
+    : null;
+
+  const flatNote =
+    flatRate && flatRate > cfg.pourRate_mph
+      ? ` 설계측압은 하한 30·Cw 가 지배하는 R ≤ ${flatRate.toFixed(2)} m/hr 구간에서는 ${pressure.designPressure.toFixed(1)} kN/m² 로 일정하며, 이 구간에서만 응력비가 변하지 않습니다. 이후에는 R 이 커질수록 측압과 응력비가 함께 증가합니다.`
+      : '';
+
   items.push({
     key: 'pourRate',
     label: '콘크리트 타설속도 R',
@@ -664,13 +855,20 @@ export function buildWallRecommendations(result) {
     recommended: maxRate > 0 ? Math.floor(maxRate * 10) / 10 : null,
     solvable: maxRate > 0,
     needsReduction: maxRate > 0 && maxRate < cfg.pourRate_mph,
+    hasHeadroom: maxRate > cfg.pourRate_mph,
     atLimit: maxRate >= 4.5,
+    flatRate_mph: flatRate,
+    governingAtLimit: rateGovLabel,
     note:
       maxRate <= 0
-        ? '측압에는 하한 30·Cw 가 있어 타설속도를 낮춰도 현재 배치를 만족시킬 수 없습니다.'
+        ? '측압에는 하한 30·Cw 가 있어 타설속도를 낮춰도 현재 배치를 만족시킬 수 없습니다. 부재 배치나 규격을 바꾸어야 합니다.'
         : maxRate >= 4.5
-          ? '현재 배치는 KDS 상세식 적용상한 4.5 m/hr 까지 만족합니다.'
-          : '타설속도를 낮추면 측압이 줄어 전 부재의 응력비가 함께 감소합니다.',
+          ? `현재 배치는 KDS 상세식 적용상한 4.5 m/hr 까지 만족합니다.${flatNote}`
+          : maxRate >= cfg.pourRate_mph
+            ? `현재 배치가 허용하는 최대 타설속도는 ${maxRate.toFixed(2)} m/hr 입니다` +
+              (rateGovLabel ? ` (이 속도에서 ${rateGovLabel} 응력비가 100%에 도달합니다)` : '') +
+              `. 타설속도를 올릴수록 측압이 커져 응력비가 함께 상승하므로, 이 값을 넘기지 마십시오.${flatNote}`
+            : `현재 타설속도 ${cfg.pourRate_mph.toFixed(2)} m/hr 는 허용 최대 ${maxRate.toFixed(2)} m/hr 를 초과합니다. 타설속도를 낮추면 측압이 줄어 전 부재의 응력비가 함께 감소합니다.${flatNote}`,
   });
 
   return {
@@ -685,9 +883,41 @@ export function buildWallRecommendations(result) {
   };
 }
 
-function buildSpacingItem(key, label, current_mm, allowable_mm, scanLimit_mm, note) {
+/**
+ * 간격 개선안 1건 생성.
+ *
+ * ⚠ 2026-08 감사: 종전에는 "…이 함께 감소합니다" 같은 **감소 방향 문장을 상수로**
+ *   넣어 두어, 허용값이 현재값보다 커서 간격을 **넓힐 수 있는** 경우에도
+ *   "줄어든다"고 잘못 서술했다. (600 → 1,031mm 인데 "부담폭이 줄어든다")
+ *   이제 현재값과 허용값의 대소를 보고 **방향을 계산해서** 문장을 만든다.
+ *
+ * @param {string} affects 이 간격이 좌우하는 항목들 (명사구). 방향어를 포함하지 않는다.
+ */
+function buildSpacingItem(key, label, current_mm, allowable_mm, scanLimit_mm, affects, governingMember) {
   const solvable = Number.isFinite(allowable_mm) && allowable_mm > 0;
   const atLimit = solvable && allowable_mm >= scanLimit_mm;
+  const govNote = governingMember ? `지배: ${governingMember.label} ${WALL_GOVERNING_LABELS[governingMember.governingCheck] || ''}` : '';
+  const needsReduction = solvable && allowable_mm < current_mm;
+  const fmt = (v) => `${Math.round(v).toLocaleString('ko-KR')}mm`;
+
+  /** 간격과 부담량은 같은 방향으로 움직인다 — 그 사실을 방향에 맞게 서술한다 */
+  let directionNote;
+  if (!solvable) {
+    directionNote = `${label} 조정만으로는 해결되지 않습니다. 부재 규격 상향 또는 전문 구조검토가 필요합니다.`;
+  } else if (needsReduction) {
+    directionNote =
+      `${label}을 줄이면 ${affects}이 함께 줄어 응력비가 감소합니다. ` +
+      `현재 ${fmt(current_mm)} 는 허용 최대 ${fmt(allowable_mm)} 를 초과하므로 줄여야 합니다.`;
+  } else if (atLimit) {
+    directionNote =
+      `현재 ${fmt(current_mm)} 는 여유가 있습니다. 검토 범위 상한 ${scanLimit_mm.toLocaleString('ko-KR')}mm 까지 만족합니다. ` +
+      `${label}을 넓히면 ${affects}이 함께 커져 응력비가 증가합니다.`;
+  } else {
+    directionNote =
+      `현재 ${fmt(current_mm)} 는 허용 최대 ${fmt(allowable_mm)} 이내이므로 여유가 있습니다. ` +
+      `${label}을 넓히면 ${affects}이 함께 커져 응력비가 증가하므로, ${fmt(allowable_mm)} 를 넘기지 마십시오.`;
+  }
+
   return {
     key,
     label,
@@ -697,13 +927,13 @@ function buildSpacingItem(key, label, current_mm, allowable_mm, scanLimit_mm, no
     recommended: solvable ? recommendSpacing(allowable_mm) : null,
     solvable,
     /** 현재 배치가 허용값을 넘어 **줄여야** 하는 항목인지 (여유 있는 항목과 구분) */
-    needsReduction: solvable && allowable_mm < current_mm,
+    needsReduction,
+    /** 간격을 넓힐 여지가 있는지 — 문구 방향 검증용 */
+    hasHeadroom: solvable && allowable_mm > current_mm,
     atLimit,
     adjustable: true,
-    note: !solvable
-      ? `${label} 조정만으로는 해결되지 않습니다. 부재 규격 상향 또는 전문 구조검토가 필요합니다.`
-      : atLimit
-        ? `검토 범위 상한 ${scanLimit_mm.toLocaleString('ko-KR')}mm 까지 만족합니다. ${note}`
-        : note,
+    affects,
+    govNote,
+    note: directionNote,
   };
 }

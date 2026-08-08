@@ -156,11 +156,19 @@ describe('대표조건 값 대입 문자열 고정', () => {
 });
 
 describe('근거값이 미확정인 항목 — 숫자를 지어내지 않는다', () => {
-  it('세로프레임은 미확정으로 표시하고 필요한 자료를 적는다', () => {
-    const s = find(steps.panelFrame, '단면성능 · 허용응력');
-    expect(s.status).toBe('PENDING');
-    expect(s.result).toContain('미확정');
-    expect(s.substitution).toContain('단면성능');
+  it('세로프레임 단면성능은 KDS 표 2.2-4 등재값을 그대로 적는다', () => {
+    const s = find(steps.panelFrame, '단면성능 · 허용휨응력');
+    expect(s.formula).toContain('표 2.2-4');
+    expect(s.substitution).toContain('SS410');
+    expect(s.result).toContain('3,630');
+    expect(s.result).toContain('118,500');
+    expect(s.result).toContain('271');
+  });
+
+  it('세로프레임 전단은 근거값이 없으므로 "검토하지 않음"으로 적는다', () => {
+    const s = find(steps.panelFrame, '전단 검토');
+    expect(s.result).toContain('검토하지 않음');
+    expect(s.substitution).toContain('허용전단응력');
   });
 
   it('띠장 허용응력 미입력 시 프리셋(181.50)이 적용된다', () => {

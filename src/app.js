@@ -597,6 +597,7 @@ const WALL_INPUT_DEFAULTS = {
   wallTemperature: WALL_DEFAULTS.temperature_C,
   wallConcreteType: WALL_DEFAULTS.concreteType,
   wallPanel: WALL_DEFAULTS.panelKey,
+  wallPanelAllowablePressure: '',
   wallRibSpacing: '', // 비우면 선택한 유로폼 규격의 기준값을 쓴다
   wallWaleSpacing: WALL_DEFAULTS.waleSpacing_mm,
   wallTieSpacingH: WALL_DEFAULTS.tieSpacingH_mm,
@@ -672,6 +673,7 @@ function readWallInput() {
     additive: $('wallAdditive').value,
     slump_mm: num('wallSlump'),
     panelKey: $('wallPanel').value,
+    panelAllowablePressure_kNm2: optionalNum('wallPanelAllowablePressure'),
     ribSpacing_mm: optionalNum('wallRibSpacing'),
     waleSpacing_mm: num('wallWaleSpacing'),
     tieSpacingH_mm: num('wallTieSpacingH'),

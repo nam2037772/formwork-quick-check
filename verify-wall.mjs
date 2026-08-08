@@ -56,7 +56,18 @@ console.log('\n=== STEP 2-2. 유로폼 세로프레임 ===');
 console.log('부담폭            :', frame.tributaryWidth_mm, 'mm');
 console.log('선하중 w          :', frame.lineLoad_Nmm.toFixed(3), 'N/mm   [수기 18.000]');
 console.log('지간 L            :', frame.span_mm, 'mm');
-console.log('판정              :', frame.status, '—', frame.pending.title);
+console.log('단면 Z / I        :', frame.section.Z, '/', frame.section.I, ' [KDS 표 2.2-4: 3,630 / 118,500]');
+console.log('fb / 허용         :', frame.bending.actual.toFixed(3), '/', frame.bending.allowable.toFixed(2), 'MPa  [수기 223.140 / 271.00]');
+console.log('δ / 허용          :', frame.delta.toFixed(3), '/', frame.deflection.allowable.toFixed(3), 'mm  [수기 1.221 / 2.222]');
+console.log('전단              : 미검토 (표 2.2-4 에 단면적·허용전단응력 없음)');
+console.log('판정              :', frame.status, ' 지배:', frame.governingCheck, ' 응력비', (frame.utilization * 100).toFixed(1) + '%');
+console.log('허용 최대 띠장간격:', frame.allowableSpacing_mm.toFixed(1), 'mm');
+
+const euro = r.members.euroform;
+console.log('\n=== STEP 2-3. 유로폼 패널 허용하중 ===');
+console.log('설계측압 / 허용    :', euro.actual.toFixed(3), '/', euro.allowable.toFixed(2), 'kN/m²  [KDS 2.2.4(3) 40.0]');
+console.log('출처              :', euro.allowableSource);
+console.log('사용률            :', (euro.utilization * 100).toFixed(1) + '%   판정:', euro.status);
 
 const wale = r.members.wale;
 console.log('\n=== STEP 3. 수평 띠장 (강관 Φ48.6×2.4, 2본) ===');
@@ -70,7 +81,7 @@ console.log('M (1본)           :', wale.M.toFixed(0), 'N·mm  [수기 405,000]'
 console.log('fb                :', wale.bending.actual.toFixed(3), 'MPa   [수기 105.61]  허용:', wale.bending.allowable ?? '미확정');
 console.log('V (1본)           :', wale.V.toFixed(0), 'N     [수기 2,700]');
 console.log('fs                :', wale.shear.actual.toFixed(3), 'MPa   [수기 15.503]  허용:', wale.shear.allowable ?? '미확정');
-console.log('δ / 허용          :', wale.delta.toFixed(3), '/', wale.deflection.allowable.toFixed(3), 'mm  [수기 0.795 / 2.222]');
+console.log('δ / 허용          :', wale.delta.toFixed(3), '/', wale.deflection.allowable.toFixed(3), 'mm  [수기 0.776 / 2.222]');
 console.log('판정              :', wale.status, wale.pending ? `— ${wale.pending.title}` : '');
 
 const tie = r.members.formTie;

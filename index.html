@@ -170,9 +170,14 @@
             <span class="field"><select id="wallPanel"></select></span>
           </label>
           <label>
+            패널 허용하중
+            <span class="field"><input type="number" id="wallPanelAllowablePressure" placeholder="40 (기준값)" min="10" max="200" step="1" inputmode="decimal" /><em>kN/m²</em></span>
+            <small class="hint">비우면 KDS 21 50 00 2.2.4(3)의 40.0 kN/m²(KS F 8006 적합 제품)를 적용합니다. 표준 외 제품은 공인시험성적서 값을 입력하십시오</small>
+          </label>
+          <label>
             패널 리브 간격
             <span class="field"><input type="number" id="wallRibSpacing" value="290" min="50" max="1200" step="10" inputmode="numeric" /><em>mm</em></span>
-            <small class="hint">면판(합판)의 지간. 제품 실측값을 확인해 입력하십시오</small>
+            <small class="hint">면판(합판)의 지간. 기준에 규정이 없는 제품값이므로 실제 제품 실측값을 확인해 입력하십시오</small>
           </label>
         </div>
       </section>
@@ -232,13 +237,13 @@
           </label>
           <label>
             띠장 허용휨응력 fb
-            <span class="field"><input type="number" id="wallWaleFb" placeholder="미확정" min="1" max="400" step="1" inputmode="decimal" /><em>MPa</em></span>
-            <small class="hint">비우면 검토보류. 설계기준값 또는 시험성적서 값을 입력하십시오</small>
+            <span class="field"><input type="number" id="wallWaleFb" placeholder="181.5 (SGT275)" min="1" max="400" step="1" inputmode="decimal" /><em>MPa</em></span>
+            <small class="hint">비우면 SGT275 기준 0.66Fy = 181.5 MPa 를 적용합니다. 강종이 다르면 직접 입력하십시오</small>
           </label>
           <label>
             띠장 허용전단응력 fs
-            <span class="field"><input type="number" id="wallWaleFs" placeholder="미확정" min="1" max="300" step="1" inputmode="decimal" /><em>MPa</em></span>
-            <small class="hint">비우면 검토보류</small>
+            <span class="field"><input type="number" id="wallWaleFs" placeholder="110 (SGT275)" min="1" max="300" step="1" inputmode="decimal" /><em>MPa</em></span>
+            <small class="hint">비우면 SGT275 기준 0.40Fy = 110 MPa 를 적용합니다</small>
           </label>
           <label>
             표면 등급
@@ -262,7 +267,7 @@
       적용 기준: KDS 21 50 00 / KCS 14 20 12 / KDS 21 10 00 / 산업안전보건기준에 관한 규칙 (2026-08 기준)
     </p>
     <p class="disclaimer">
-      본 도구는 일반적인 슬래브 배치의 <strong>간편 확인용</strong>입니다.
+      본 도구는 현장 배치의 <strong>간편 확인용</strong>입니다.
       실제 시공 전 자격을 갖춘 기술자의 구조계산서 검토를 받으십시오. (KCS 14 20 12 1.5)
     </p>
     <!--

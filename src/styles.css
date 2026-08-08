@@ -135,9 +135,11 @@ button.ghost { flex: 0 0 auto; background: #fff; color: var(--muted); border: 1p
 .verdict.WARN { background: var(--warn-bg); border-color: #f0d9ab; color: var(--warn); }
 .verdict.FAIL { background: var(--fail-bg); border-color: #f2c2bd; color: var(--fail); }
 .verdict.PENDING { background: var(--pending-bg); border-color: #ccd2da; color: var(--pending); }
+.verdict.EXCEEDS { background: var(--warn-bg); border-color: #f0d9ab; color: var(--warn); }
 .verdict.NOT_APPLICABLE { background: var(--fail-bg); border-color: #f2c2bd; color: var(--fail); }
 
-.verdict-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.85rem; }
+.verdict-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-top: 0.85rem; }
+.verdict-split div.verdict-exceed { border-color: #f0d9ab; background: var(--warn-bg); }
 .verdict-split div {
   background: rgba(255, 255, 255, 0.75);
   border-radius: 8px;
@@ -313,6 +315,7 @@ table.assembly-table td { text-align: left; font-variant-numeric: tabular-nums; 
 .calc-verdict.WARN { color: var(--warn); }
 .calc-verdict.FAIL { color: var(--fail); }
 .calc-verdict.PENDING { color: var(--pending); }
+.calc-verdict.EXCEEDS { color: var(--warn); }
 
 table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 table th, table td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); }
@@ -336,6 +339,8 @@ table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .badge.candidate { background: var(--warn-bg); color: var(--warn); }
 .badge.product { background: #f0e9fb; color: #5b3fa0; }
 .badge.pending { background: var(--pending-bg); color: var(--pending); }
+.badge.need-product { background: var(--warn-bg); color: var(--warn); }
+.badge.assumption { background: #e8eefb; color: #2b4f9e; }
 .src-line { font-size: 0.76rem; color: var(--muted); margin: 0.3rem 0 0; }
 .src-line.caution { color: var(--warn); font-weight: 600; }
 .src-list { margin: 0.15rem 0 0; padding-left: 1.4rem; font-size: 0.76rem; color: var(--muted); }
@@ -377,7 +382,8 @@ footer .produced-by { margin-top: 0.5rem; font-size: 0.74rem; color: var(--muted
 
   .report-title { display: block; text-align: center; font-size: 1.6rem; font-weight: 700; margin: 0 0 1.5rem; letter-spacing: -0.02em; padding-bottom: 0.5rem; border-bottom: 2px solid var(--ink); }
 
-  .overview, .verdict, .summary li, .install, .fixes, .table-wrap { break-inside: avoid; page-break-inside: avoid; }
+  .verdict, .summary li, .install { break-inside: avoid; page-break-inside: avoid; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
   h3 { break-after: avoid; page-break-after: avoid; }
 
   /* 조립도는 접혀 있어도 인쇄되도록 펼치고, 도면 한 장이 잘리지 않게 한다 */
@@ -404,6 +410,8 @@ footer .produced-by { margin-top: 0.5rem; font-size: 0.74rem; color: var(--muted
   .src-list { break-inside: avoid; page-break-inside: avoid; }
 
   /* 계산과정도 접혀 있어도 인쇄된다 (인쇄 직전 open 처리 + 강제 표시) */
+  /* 단, 보고서 출력 시 중복 방지를 위해 개요/부재별 검토 섹션의 계산과정은 숨기고 상세 계산과정만 출력한다 */
+  .overview details.calc-steps { display: none !important; }
   details.calc-steps > .calc-list { display: block !important; }
   details.calc-steps > summary {
     list-style: none; border: 0; background: none; padding: 0;

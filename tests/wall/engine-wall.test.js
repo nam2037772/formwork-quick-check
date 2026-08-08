@@ -112,10 +112,19 @@ describe('STEP 2-2. 유로폼 세로프레임 — 성능값 미확보', () => {
     expect(m.span_mm).toBe(600);
   });
 
-  it('임의 성능값을 지어내지 않고 검토보류로 남긴다', () => {
-    expect(m.status).toBe('PENDING');
-    expect(m.utilization).toBeNull();
-    expect(m.pending.required.length).toBeGreaterThan(0);
+  it('KDS 표 2.2-4 의 측면보강재 성능으로 휨·처짐을 검토한다', () => {
+    expect(m.spec.steelGrade).toBe('SS410');
+    expect(m.section.Z).toBe(3630);
+    expect(m.section.I).toBe(118500);
+    expect(m.bending.allowable).toBeCloseTo(271, 10);
+    expect(m.status).toBe('PASS');
+    expect(m.utilization).toBeGreaterThan(0);
+  });
+
+  it('전단은 표 2.2-4 에 근거값이 없으므로 검토하지 않는다 (값을 지어내지 않는다)', () => {
+    expect(m.shearEvaluated).toBe(false);
+    expect(m.shear).toBeUndefined();
+    expect(m.shearNote).toMatch(/전단/);
   });
 });
 
@@ -161,8 +170,8 @@ describe('STEP 3. 수평 띠장 — 선하중 · 휨 · 전단 · 처짐', () =>
     expect(m.shear.status).toBe('PASS');
   });
 
-  it('처짐 — δ = 5wL⁴/(384EI) = 0.795mm, 허용 min(L/270, 6) = 2.222mm', () => {
-    expect(m.delta).toBeCloseTo(0.795, 2);
+  it('처짐 — δ = 5wL⁴/(384EI) = 0.776mm, 허용 min(L/270, 6) = 2.222mm', () => {
+    expect(m.delta).toBeCloseTo(0.776, 2);
     expect(m.deflection.allowable).toBeCloseTo(600 / 270, 8);
     expect(m.deflection.status).toBe('PASS');
   });
@@ -246,10 +255,11 @@ describe('STEP 4. 폼타이 — 부담면적 · 작용력 · 허용값', () => {
     expect(m.status).toBe('PASS');
   });
 
-  it('평 타이(30.0kN)는 허용값이 15.0 kN 으로 계산된다', () => {
+  it('평 타이는 표 2.4-1 의 29.4 kN → 허용 14.7 kN 이다', () => {
     const flat = checkFormTie({ designPressure_kNm2: P, waleSpacing_mm: 600, tieSpacingH_mm: 600, tieType: 'flat' });
-    expect(flat.allowable_kN).toBeCloseTo(15.0, 10);
-    expect(flat.utilization).toBeCloseTo(10.8 / 15.0, 8);
+    expect(flat.tensileLoad_kN).toBeCloseTo(29.4, 10);
+    expect(flat.allowable_kN).toBeCloseTo(14.7, 10);
+    expect(flat.utilization).toBeCloseTo(10.8 / 14.7, 8);
   });
 });
 
@@ -315,8 +325,9 @@ describe('reviewWall — 전체 흐름과 종합판정', () => {
     expect(r.members.formTie.tension_kN).toBeCloseTo(30 * 0.36, 10);
   });
 
-  it('부재 4종이 모델 β 순서로 만들어진다', () => {
-    expect(r.memberList.map((m) => m.member)).toEqual(['panelFace', 'panelFrame', 'wale', 'formTie']);
+  it('판정 가능한 부재가 모델 β 순서로 만들어진다', () => {
+    expect(r.memberList.map((m) => m.member)).toEqual(['panelFrame', 'wale', 'formTie', 'euroform']);
+    expect(r.referenceList.map((m) => m.member)).toEqual(['panelFace']);
   });
 
   it('폼타이 수직간격은 띠장 수직간격에서 자동 연동된다', () => {
@@ -324,30 +335,50 @@ describe('reviewWall — 전체 흐름과 종합판정', () => {
   });
 
   it('한 부재라도 부적정이면 종합판정이 부적정이다', () => {
-    expect(r.members.panelFace.status).toBe('FAIL');
-    expect(r.overall).toBe('FAIL');
-    expect(r.overallLabel).toBe('부적정');
+    const fail = reviewWall({ ...BASE, tieSpacingH_mm: 1400, panelAllowablePressure_kNm2: 40 });
+    expect(fail.members.wale.status).toBe('FAIL');
+    expect(fail.overall).toBe('FAIL');
+    expect(fail.overallLabel).toBe('부적정');
   });
 
-  it('부적정 사유에 보류 부재도 함께 밝힌다', () => {
-    expect(r.overallReason).toContain('유로폼 면판');
-    expect(r.overallReason).toContain('보류');
+  it('부적정 사유에 부적정 부재와 참고검토 초과를 함께 밝힌다', () => {
+    const fail = reviewWall({ ...BASE, tieSpacingH_mm: 1400 });
+    expect(fail.overall).toBe('FAIL');
+    expect(fail.overallReason).toContain('수평 띠장');
+    expect(fail.overallReason).toContain('참고검토');
   });
 
-  it('판정 가능한 부재가 모두 만족해도 보류가 있으면 검토보류다 (억지 PASS 금지)', () => {
-    const ok = reviewWall({ ...BASE, ribSpacing_mm: 200, ...WITH_WALE_STRESS });
-    expect(ok.members.panelFace.status).toBe('PASS');
-    expect(ok.members.wale.status).toBe('PASS');
-    expect(ok.members.formTie.status).toBe('PASS');
-    expect(ok.members.panelFrame.status).toBe('PENDING');
-    expect(ok.overall).toBe('PENDING');
-    expect(ok.overallLabel).toBe('검토보류');
+  it('허용하중 미입력 시 KDS 21 50 00 2.2.4(3) 의 40.0 kN/m² 를 기본값으로 쓴다', () => {
+    const ok = reviewWall({ ...BASE, waleSpacing_mm: 600, tieSpacingH_mm: 600, panelAllowablePressure_kNm2: null });
+    expect(ok.members.euroform.allowable).toBeCloseTo(40.0, 10);
+    expect(ok.members.euroform.userSupplied).toBe(false);
+    expect(ok.members.euroform.allowableSource).toContain('2.2.4(3)');
+    expect(ok.members.euroform.status).toBe('PASS');
+  });
+
+  it('사용자 입력 허용하중이 있으면 그 값이 우선한다', () => {
+    const u = reviewWall({ ...BASE, panelAllowablePressure_kNm2: 25 });
+    expect(u.members.euroform.allowable).toBeCloseTo(25, 10);
+    expect(u.members.euroform.userSupplied).toBe(true);
+    expect(u.members.euroform.status).toBe('FAIL');
+  });
+
+  it('판정 가능한 부재가 모두 만족해도 참고검토 초과가 있으면 적정으로 표시하지 않는다', () => {
+    const ok = reviewWall(BASE);
+    expect(ok.memberList.every((m) => m.status === 'PASS' || m.status === 'WARN')).toBe(true);
+    expect(ok.members.panelFace.status).toBe('FAIL');
+    expect(ok.overall).toBe('EXCEEDS');
+    expect(ok.overallLabel).toBe('기준 초과 항목 있음');
+    expect(ok.confirmedExceedances).toHaveLength(1);
+    expect(ok.confirmedExceedances[0].member).toBe('panelFace');
   });
 
   it('적정 → 부적정 경계가 종합판정에 반영된다', () => {
-    const pass = reviewWall({ ...BASE, ribSpacing_mm: 200, tieSpacingH_mm: 600, ...WITH_WALE_STRESS });
-    const fail = reviewWall({ ...BASE, ribSpacing_mm: 200, tieSpacingH_mm: 1400, ...WITH_WALE_STRESS });
-    expect(pass.overall).toBe('PENDING'); // 보류만 남은 상태
+    // 참고검토(면판)까지 만족해야 비로소 '적정' 이다 — 리브 간격을 좁혀 초과를 없앤다
+    const pass = reviewWall({ ...BASE, tieSpacingH_mm: 600, ribSpacing_mm: 200, panelAllowablePressure_kNm2: 40 });
+    const fail = reviewWall({ ...BASE, tieSpacingH_mm: 1400, panelAllowablePressure_kNm2: 40 });
+    expect(pass.members.panelFace.status).toBe('PASS');
+    expect(pass.overall).toBe('PASS');
     expect(fail.overall).toBe('FAIL');
     expect(fail.strength.failed.length).toBeGreaterThan(0);
   });
@@ -408,9 +439,68 @@ describe('개선안 — 실제 검토함수 역산값만 제시한다', () => {
     expect(out.items.every((i) => i.key === 'scope')).toBe(true);
   });
 
-  it('검토보류 부재에 필요한 자료를 함께 안내한다', () => {
-    const pendingRec = buildWallRecommendations(reviewWall(BASE));
-    expect(pendingRec.pendingMembers.length).toBeGreaterThan(0);
-    expect(pendingRec.pendingMembers[0].pending.required.length).toBeGreaterThan(0);
+  it('근거값이 모두 확정되면 검토보류 부재가 남지 않는다', () => {
+    const rec = buildWallRecommendations(reviewWall(BASE));
+    expect(rec.pendingMembers).toHaveLength(0);
+  });
+
+  // ── 2026-08 감사 회귀 고정: 개선안 문구의 방향 ──────────────────
+  it('간격을 넓힐 여유가 있을 때 "줄어든다"고 쓰지 않는다', () => {
+    const rec = buildWallRecommendations(reviewWall(BASE));
+    for (const key of ['waleSpacing', 'tieSpacingH']) {
+      const it_ = rec.items.find((i) => i.key === key);
+      expect(it_.allowable, `${key} 는 여유가 있는 케이스여야 한다`).toBeGreaterThan(it_.current);
+      expect(it_.needsReduction).toBe(false);
+      expect(it_.hasHeadroom).toBe(true);
+      expect(it_.note, `${key}: 증가 케이스인데 감소 문구`).toContain('커져');
+      expect(it_.note).not.toContain('함께 줄어');
+    }
+  });
+
+  it('간격을 줄여야 할 때는 "줄어든다"로 쓴다', () => {
+    const tight = reviewWall({ ...BASE, waleSpacing_mm: 1200, tieSpacingH_mm: 1200 });
+    const rec = buildWallRecommendations(tight);
+    for (const key of ['waleSpacing', 'tieSpacingH']) {
+      const it_ = rec.items.find((i) => i.key === key);
+      expect(it_.allowable).toBeLessThan(it_.current);
+      expect(it_.needsReduction).toBe(true);
+      expect(it_.note).toContain('함께 줄어');
+      expect(it_.note).not.toContain('커져');
+    }
+  });
+
+  it('띠장 수직간격 역산은 세로프레임(지간 = 띠장 수직간격)을 포함한다', () => {
+    const r = reviewWall(BASE);
+    const rec = buildWallRecommendations(r);
+    const wale = rec.items.find((i) => i.key === 'waleSpacing');
+    // 세로프레임을 빼면 1,031mm 로 과대평가된다 — 포함 시 그보다 작아야 한다
+    expect(wale.allowable).toBeLessThan(900);
+    expect(wale.allowable).toBeCloseTo(r.members.panelFrame.allowableSpacing_mm, 0);
+    expect(wale.govNote).toContain('세로프레임');
+  });
+
+  // ── 2026-08 감사 회귀 고정: 타설속도 한계값의 의미 ──────────────
+  it('타설속도 한계는 "응력비 유지"가 아니라 "허용 최대 타설속도"로 설명한다', () => {
+    const rec = buildWallRecommendations(reviewWall(BASE));
+    const rate = rec.items.find((i) => i.key === 'pourRate');
+    expect(rate.note).toContain('최대 타설속도');
+    expect(rate.note).not.toContain('응력비 유지');
+    // 한계 속도에서 실제로 응력비가 1.0 에 도달하는지 검증한다
+    const atLimit = reviewWall({ ...BASE, pourRate_mph: rate.allowable });
+    expect(atLimit.strength.maxUtilization).toBeCloseTo(1.0, 2);
+    // 현재 속도에서는 훨씬 낮다 — 즉 "유지"되지 않는다
+    expect(reviewWall(BASE).strength.maxUtilization).toBeLessThan(0.95);
+  });
+
+  it('측압이 하한 30·Cw 에 걸려 응력비가 실제로 불변인 구간을 함께 밝힌다', () => {
+    const r = reviewWall(BASE);
+    const rate = buildWallRecommendations(r).items.find((i) => i.key === 'pourRate');
+    expect(rate.flatRate_mph).toBeCloseTo(1.0967, 3);
+    // flatRate 이하에서는 설계측압이 정말로 같다
+    const lo = reviewWall({ ...BASE, pourRate_mph: 0.5 });
+    expect(lo.pressure.designPressure).toBeCloseTo(r.pressure.designPressure, 10);
+    // 넘어서면 커진다
+    const hi = reviewWall({ ...BASE, pourRate_mph: rate.flatRate_mph + 0.3 });
+    expect(hi.pressure.designPressure).toBeGreaterThan(r.pressure.designPressure);
   });
 });
