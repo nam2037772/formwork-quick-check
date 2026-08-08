@@ -1,0 +1,368 @@
+:root {
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --ink: #1f2430;
+  --muted: #6b7280;
+  --line: #e3e6eb;
+  --accent: #1f6feb;
+  --pass: #12855a;
+  --pass-bg: #e6f5ee;
+  --warn: #a86300;
+  --warn-bg: #fdf3e2;
+  --fail: #c0362c;
+  --fail-bg: #fdecea;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 0 0 3rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Noto Sans KR", sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+main, .app-header, footer { max-width: 720px; margin: 0 auto; padding: 0 1rem; }
+
+.app-header { padding-top: 1.5rem; padding-bottom: 0.75rem; }
+.app-header h1 { font-size: 1.4rem; margin: 0 0 0.35rem; letter-spacing: -0.02em; }
+.app-header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.app-header .scope {
+  display: inline-block; margin-left: 0.25rem; padding: 0.1rem 0.5rem;
+  background: #e8eefb; color: #2b4f9e; border-radius: 999px; font-size: 0.78rem;
+}
+
+/* ── 입력 ─────────────────────────────── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 0.75rem;
+}
+.card h2 { font-size: 1rem; margin: 0 0 0.75rem; display: flex; align-items: center; gap: 0.4rem; }
+.card h2 .num { color: var(--accent); font-weight: 700; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem 1rem; }
+label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; font-weight: 600; }
+label small { font-weight: 400; color: var(--muted); }
+label .hint { font-size: 0.75rem; }
+
+.field { display: flex; align-items: center; gap: 0.4rem; }
+.field em { font-style: normal; color: var(--muted); font-size: 0.85rem; min-width: 2.6rem; }
+input, select, output {
+  width: 100%;
+  height: 2.8rem;
+  min-height: 2.8rem;
+  box-sizing: border-box;
+  padding: 0 0.65rem;
+  font-size: 1rem;
+  font-family: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #cdd2da;
+  border-radius: 8px;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+input[aria-invalid="true"] { border-color: var(--fail); background: var(--fail-bg); }
+input:disabled, input[readonly], select:disabled {
+  background: #f2f4f7;
+  color: var(--muted);
+  opacity: 1;
+}
+.derived output { 
+  background: #f2f4f7; 
+  color: var(--muted); 
+  display: flex; 
+  align-items: center; 
+}
+
+.advanced summary { cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+.advanced summary small { font-weight: 400; color: var(--muted); }
+.advanced[open] summary { margin-bottom: 0.75rem; }
+
+.actions { display: flex; gap: 0.5rem; margin: 1rem 0 1.5rem; }
+button {
+  flex: 1;
+  padding: 0.85rem 1rem;
+  font-size: 1.02rem;
+  font-weight: 700;
+  font-family: inherit;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.06); }
+button.ghost { flex: 0 0 auto; background: #fff; color: var(--muted); border: 1px solid #cdd2da; font-weight: 600; }
+
+/* ── 결과 ─────────────────────────────── */
+.verdict {
+  border-radius: var(--radius);
+  padding: 1.1rem 1.15rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid;
+}
+.verdict h2 { margin: 0 0 0.15rem; font-size: 1.55rem; letter-spacing: -0.02em; }
+.verdict p { margin: 0; font-size: 0.92rem; }
+.verdict.PASS { background: var(--pass-bg); border-color: #b5e0cc; color: var(--pass); }
+.verdict.WARN { background: var(--warn-bg); border-color: #f0d9ab; color: var(--warn); }
+.verdict.FAIL { background: var(--fail-bg); border-color: #f2c2bd; color: var(--fail); }
+
+.verdict-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.85rem; }
+.verdict-split div {
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  color: var(--ink);
+}
+.verdict-split strong { display: block; font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+.verdict-split span { font-size: 0.98rem; font-weight: 700; }
+
+.scope-warning {
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.75rem;
+  background: var(--fail-bg);
+  border: 1px solid #f2c2bd;
+}
+.scope-warning h3 { margin: 0 0 0.25rem; font-size: 1rem; color: var(--fail); }
+.scope-warning p { margin: 0 0 0.3rem; font-size: 0.9rem; }
+.scope-warning .src { font-size: 0.76rem; color: var(--muted); }
+
+/* 부재 요약 */
+.summary-scope { margin: 0 0 0.4rem; font-size: 0.86rem; color: var(--muted); }
+.summary { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.summary li {
+  display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 10px; padding: 0.7rem 0.85rem; margin-bottom: 0.4rem;
+}
+.summary li.PASS { border-left-color: var(--pass); }
+.summary li.WARN { border-left-color: var(--warn); }
+.summary li.FAIL { border-left-color: var(--fail); }
+.summary .name { font-weight: 700; font-size: 0.95rem; min-width: 8.5rem; }
+.summary .nums { color: var(--muted); font-size: 0.85rem; flex: 1; }
+.summary .nums b { color: var(--ink); font-weight: 600; }
+.summary .tag { font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.summary li.PASS .tag { color: var(--pass); }
+.summary li.WARN .tag { color: var(--warn); }
+.summary li.FAIL .tag { color: var(--fail); }
+
+/* 설치기준 (수평연결재) */
+.install {
+  border-radius: var(--radius); padding: 0.9rem 1rem; margin-bottom: 0.75rem;
+  border: 1px solid;
+}
+.install.REQUIRED { background: var(--warn-bg); border-color: #f0d9ab; }
+.install.NOT_REQUIRED { background: var(--pass-bg); border-color: #b5e0cc; }
+.install.NOT_APPLICABLE { background: var(--fail-bg); border-color: #f2c2bd; }
+.install h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.install.REQUIRED h3 { color: var(--warn); }
+.install.NOT_REQUIRED h3 { color: var(--pass); }
+.install.NOT_APPLICABLE h3 { color: var(--fail); }
+.install p { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.install ul { margin: 0.4rem 0 0.5rem; padding-left: 1.15rem; font-size: 0.88rem; }
+.install li { margin-bottom: 0.18rem; }
+.install .src { font-size: 0.76rem; color: var(--muted); }
+/* 판정기준(프로그램 정책)은 근거 원문과 시각적으로도 구분한다 */
+.install .criterion { font-size: 0.82rem; font-weight: 600; color: var(--ink); }
+
+/* 개선안 */
+.fixes { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin-bottom: 0.75rem; }
+.fixes h3 { margin: 0 0 0.6rem; font-size: 1rem; }
+.fix { border-left: 3px solid var(--fail); padding-left: 0.7rem; margin-bottom: 0.8rem; }
+.fix:last-child { margin-bottom: 0; }
+.fix h4 { margin: 0 0 0.25rem; font-size: 0.92rem; color: var(--fail); }
+.fix p { margin: 0; font-size: 0.88rem; }
+.fix .big { font-weight: 700; color: var(--ink); }
+
+/* 조립도 */
+.assembly {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 1rem; margin-bottom: 0.75rem;
+}
+.assembly > summary { cursor: pointer; font-weight: 700; font-size: 0.95rem; }
+.assembly > summary small { font-weight: 400; color: var(--muted); }
+.assembly[open] > summary { margin-bottom: 0.85rem; }
+
+.assembly-head { margin: 0 0 0.6rem; font-size: 0.92rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.assembly-scale {
+  padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+  background: #eef1f5; color: var(--muted); border: 1px solid var(--line);
+}
+
+.assembly-notice {
+  background: var(--warn-bg); border: 1px solid #f0d9ab; border-radius: 10px;
+  padding: 0.7rem 0.85rem; margin-bottom: 0.8rem;
+}
+.assembly-notice p { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--warn); }
+.assembly-notice ul { margin: 0.4rem 0 0; padding-left: 1.15rem; font-size: 0.86rem; color: var(--ink); font-weight: 400; }
+.assembly-notice .src { margin-top: 0.4rem; font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+
+.assembly-fig { margin: 0 0 1rem; }
+.assembly-fig figcaption { font-size: 0.88rem; font-weight: 700; margin-bottom: 0.35rem; }
+.assembly-fig figcaption small { font-weight: 400; color: var(--muted); }
+
+/* 가로 스크롤 없이 화면폭에 맞춘다 (§15) */
+.assembly-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* 조립도 SVG 내부 — fill 은 요소 속성으로 지정하므로 여기서 선언하지 않는다
+   (선언하면 패턴 채우기 fill="url(#...)" 를 덮어쓴다) */
+.assembly-svg .fq-ln { stroke: #1f2430; stroke-width: 1.4; }
+.assembly-svg .fq-ln.fq-w2 { stroke-width: 2.2; }
+.assembly-svg .fq-thin { stroke: #1f2430; stroke-width: 1; }
+.assembly-svg .fq-dim { fill: none; stroke: #4b5563; stroke-width: 0.9; }
+.assembly-svg .fq-ext { fill: none; stroke: #9aa3af; stroke-width: 0.7; stroke-dasharray: 3 2; }
+.assembly-svg .fq-tie { fill: none; stroke: #1f2430; stroke-width: 2.2; }
+.assembly-svg .fq-t { font-family: inherit; font-size: 12.5px; fill: var(--ink); }
+.assembly-svg .fq-t.sm { font-size: 11.5px; fill: #4b5563; }
+.assembly-svg .fq-t.b { font-weight: 700; }
+
+table.assembly-table th { width: 30%; }
+table.assembly-table td { text-align: left; font-variant-numeric: tabular-nums; }
+
+.assembly-disclaimer {
+  margin: 0.7rem 0 0; padding: 0.55rem 0.7rem;
+  font-size: 0.78rem; color: var(--muted);
+  background: #f8f9fb; border: 1px solid var(--line); border-radius: 8px;
+}
+
+/* 상세 계산 */
+.details { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.details > summary { cursor: pointer; font-weight: 700; font-size: 0.95rem; }
+.details[open] > summary { margin-bottom: 0.85rem; }
+.details h3 { font-size: 0.92rem; margin: 1.1rem 0 0.4rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--line); }
+.details h3:first-of-type { margin-top: 0; }
+
+/* 계산과정 보기 — 기본은 접혀 있고, 펼치면 공식 → 값 대입 → 결과 → 판정을 보여준다 */
+.calc-steps { margin: 0.35rem 0 0; }
+.calc-steps > summary {
+  cursor: pointer; display: inline-block;
+  font-size: 0.78rem; font-weight: 700; color: var(--accent);
+  padding: 0.15rem 0.5rem; border: 1px solid #cfdcf7; border-radius: 999px; background: #f4f7fd;
+}
+.calc-steps[open] > summary { margin-bottom: 0.5rem; }
+.calc-list { list-style: none; margin: 0; padding: 0; }
+.calc-item { border-left: 3px solid var(--line); padding: 0.1rem 0 0.1rem 0.6rem; margin-bottom: 0.55rem; }
+.calc-item:last-child { margin-bottom: 0; }
+.calc-label { margin: 0 0 0.15rem; font-size: 0.82rem; font-weight: 700; }
+.calc-item dl {
+  display: grid; grid-template-columns: 4.2rem 1fr; gap: 0.05rem 0.5rem;
+  margin: 0; font-size: 0.8rem;
+}
+.calc-item dt { color: var(--muted); font-weight: 600; }
+.calc-item dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
+.calc-item dd.calc-formula { font-weight: 600; }
+.calc-item dd.calc-note { color: var(--muted); font-size: 0.75rem; }
+.calc-verdict.PASS { color: var(--pass); }
+.calc-verdict.WARN { color: var(--warn); }
+.calc-verdict.FAIL { color: var(--fail); }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+table th, table td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); }
+table th { color: var(--muted); font-weight: 600; width: 42%; }
+table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+
+.overview { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin-bottom: 0.75rem; }
+.overview h3 { font-size: 1rem; margin: 0 0 0.6rem; }
+.report-title { display: none; }
+
+.print-actions { margin-bottom: 0.75rem; display: flex; justify-content: flex-end; }
+.print-btn { flex: none; width: auto; background: var(--ink); font-size: 0.95rem; padding: 0.6rem 1rem; border-radius: 8px; }
+
+.badge {
+  display: inline-block; padding: 0.05rem 0.4rem; border-radius: 4px;
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.02em;
+}
+.badge.verified { background: #e6f5ee; color: var(--pass); }
+.badge.derived { background: #e8eefb; color: #2b4f9e; }
+.badge.candidate { background: var(--warn-bg); color: var(--warn); }
+.src-line { font-size: 0.76rem; color: var(--muted); margin: 0.3rem 0 0; }
+.src-line.caution { color: var(--warn); font-weight: 600; }
+.src-list { margin: 0.15rem 0 0; padding-left: 1.4rem; font-size: 0.76rem; color: var(--muted); }
+
+footer { margin-top: 1.5rem; font-size: 0.78rem; color: var(--muted); }
+footer p { margin: 0.3rem 0; }
+footer .disclaimer { padding: 0.6rem 0.75rem; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+/* 제작정보 — 화면에서는 강조하지 않는다 (인쇄본에서 보고서 제작정보로 정돈해 표시) */
+footer .produced-by { margin-top: 0.5rem; font-size: 0.74rem; color: var(--muted); }
+
+.error-msg { color: var(--fail); font-size: 0.85rem; margin: 0.5rem 0 0; }
+
+@media (max-width: 480px) {
+  .verdict-split { grid-template-columns: 1fr; }
+  .summary .name { min-width: 100%; }
+}
+
+@media print {
+  @page { margin: 15mm; }
+  body { background: #fff; }
+  form, .actions, .print-actions { display: none; }
+
+  /* 보고서 꼬리말 — 마지막 페이지 하단에 안내문·적용기준·제작정보를 한 덩어리로 둔다.
+     break-inside:avoid 로 제작정보만 다음 장에 홀로 넘어가지 않게 한다.
+     브라우저가 넣는 URL·페이지번호는 @page 여백(15mm) 안에 그려지므로 본문과 겹치지 않는다. */
+  footer {
+    margin-top: 1.4rem; margin-bottom: 2mm; padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  footer .disclaimer { padding: 0; background: none; border: 0; border-radius: 0; }
+  footer .produced-by { margin-top: 0.5rem; text-align: right; font-size: 0.72rem; color: #4b5563; }
+
+  .report-title { display: block; text-align: center; font-size: 1.6rem; font-weight: 700; margin: 0 0 1.5rem; letter-spacing: -0.02em; padding-bottom: 0.5rem; border-bottom: 2px solid var(--ink); }
+
+  .overview, .verdict, .summary li, .install, .fixes, .table-wrap { break-inside: avoid; page-break-inside: avoid; }
+  h3 { break-after: avoid; page-break-after: avoid; }
+
+  /* 조립도는 접혀 있어도 인쇄되도록 펼치고, 도면 한 장이 잘리지 않게 한다 */
+  .assembly { border: 0; padding: 0; }
+  .assembly[open] > summary, .assembly > summary { list-style: none; font-size: 1rem; margin-bottom: 0.5rem; }
+  .assembly > .assembly-body { display: block !important; }
+  .assembly-fig { break-inside: avoid; page-break-inside: avoid; margin-bottom: 0.8rem; }
+
+  /* 제목만 페이지 하단에 홀로 남지 않도록: 제목 + 설명 + 단면도를 한 덩어리로 인쇄한다.
+     (summary → assembly-lead 사이도 끊기지 않게 break-after: avoid 를 건다) */
+  .assembly > summary { break-after: avoid; page-break-after: avoid; }
+  .assembly-lead { break-inside: avoid; page-break-inside: avoid; }
+  .assembly-head { break-after: avoid; page-break-after: avoid; }
+  .assembly-fig figcaption { break-after: avoid; page-break-after: avoid; }
+  .assembly-svg { width: 100%; max-width: 165mm; border-color: #999; }
+  table.assembly-table { break-inside: avoid; page-break-inside: avoid; }
+  .assembly-notice { border-color: #999; }
+
+  /* 상세 구조계산(details)도 인쇄 시 잘리지 않도록 강제 펼침 및 스타일 정리 */
+  details.details { border: 0; padding: 0; }
+  details.details[open] > summary, details.details > summary { list-style: none; font-size: 1rem; margin-bottom: 0.5rem; }
+  details.details > div { display: block !important; }
+  details.details > summary { break-after: avoid; page-break-after: avoid; }
+  .src-list { break-inside: avoid; page-break-inside: avoid; }
+
+  /* 계산과정도 접혀 있어도 인쇄된다 (인쇄 직전 open 처리 + 강제 표시) */
+  details.calc-steps > .calc-list { display: block !important; }
+  details.calc-steps > summary {
+    list-style: none; border: 0; background: none; padding: 0;
+    color: var(--ink); font-size: 0.8rem;
+  }
+  details.calc-steps > summary::marker { content: ''; }
+  .calc-open-hint { display: none; }
+  details.calc-steps > summary { break-after: avoid; page-break-after: avoid; }
+  .calc-item { break-inside: avoid; page-break-inside: avoid; }
+}

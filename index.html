@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f2937" />
+  <title>거푸집·동바리 간편 구조검토</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>거푸집·동바리 간편 구조검토</h1>
+    <p>현장 배치가 적정한지 빠르게 확인합니다. <span class="scope">슬래브 거푸집 + 파이프서포트 동바리</span></p>
+  </header>
+
+  <main>
+    <form id="review-form" novalidate>
+      <section class="card">
+        <h2><span class="num">①</span> 슬래브</h2>
+        <div class="grid">
+          <label>
+            슬래브 두께
+            <span class="field"><input type="number" id="slabThickness" value="150" min="50" max="1000" step="10" inputmode="numeric" /><em>mm</em></span>
+          </label>
+          <label>
+            동바리 설치높이
+            <span class="field"><input type="number" id="supportHeight" value="3200" min="500" max="8000" step="100" inputmode="numeric" /><em>mm</em></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">②</span> 거푸집 널 · 장선</h2>
+        <div class="grid">
+          <label>
+            합판 두께
+            <span class="field"><select id="plywoodThickness"></select></span>
+          </label>
+          <label>
+            장선 재료
+            <span class="field"><select id="joistSection"></select></span>
+          </label>
+          <label>
+            장선 간격
+            <span class="field"><input type="number" id="joistSpacing" value="300" min="50" max="1200" step="50" inputmode="numeric" /><em>mm</em></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">③</span> 멍에</h2>
+        <div class="grid">
+          <label>
+            멍에 재료
+            <span class="field"><select id="bearerSection"></select></span>
+          </label>
+          <label>
+            멍에 간격
+            <span class="field"><input type="number" id="bearerSpacing" value="600" min="100" max="2000" step="50" inputmode="numeric" /><em>mm</em></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">④</span> 동바리</h2>
+        <div class="grid">
+          <label>
+            종류 <small>&nbsp;</small>
+            <span class="field"><select id="supportType"><option value="pipe">파이프서포트 (단품)</option></select></span>
+          </label>
+          <label>
+            간격 X <small>(멍에 방향)</small>
+            <span class="field"><input type="number" id="supportSpacing" value="900" min="100" max="2500" step="50" inputmode="numeric" /><em>mm</em></span>
+          </label>
+          <label class="derived">
+            간격 Y <small>(멍에 직각방향)</small>
+            <span class="field"><output id="supportSpacingY">600</output><em>mm</em></span>
+            <small class="hint">동바리는 멍에 아래에 설치되므로 멍에 간격과 같습니다</small>
+          </label>
+        </div>
+      </section>
+
+      <details class="card advanced">
+        <summary>고급 설정 <small>(기본값으로 계산 가능합니다)</small></summary>
+        <div class="grid">
+          <label>
+            콘크리트 종류
+            <span class="field"><select id="concreteType"></select></span>
+          </label>
+          <label>
+            콘크리트 1회 타설높이
+            <span class="field"><input type="number" id="pourHeight" placeholder="슬래브 두께" min="0" max="10000" step="50" inputmode="numeric" /><em>mm</em></span>
+            <small class="hint">작업하중 구간 결정 (비우면 슬래브 두께)</small>
+          </label>
+          <label>
+            거푸집 자중
+            <span class="field"><input type="number" id="formworkWeight" value="0.4" min="0.4" max="5" step="0.1" inputmode="decimal" /><em>kN/m²</em></span>
+          </label>
+          <label>
+            표면 등급
+            <span class="field"><select id="grade"></select></span>
+          </label>
+          <label>
+            동바리 압축성능
+            <span class="field"><input type="number" id="compressionCapacity" value="40" min="10" max="200" step="1" inputmode="decimal" /><em>kN</em></span>
+          </label>
+          <label>
+            동바리 안전율
+            <span class="field"><input type="number" id="safetyFactor" value="3" min="1.5" max="5" step="0.1" inputmode="decimal" /><em>—</em></span>
+          </label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button type="submit" id="submit-btn">구조검토</button>
+        <button type="button" id="reset-btn" class="ghost">기본값</button>
+      </div>
+    </form>
+
+    <div id="result" class="result" hidden aria-live="polite"></div>
+  </main>
+
+  <footer>
+    <p>
+      적용 기준: KDS 21 50 00 / KCS 14 20 12 / KDS 21 10 00 / 산업안전보건기준에 관한 규칙 (2026-08 기준)
+    </p>
+    <p class="disclaimer">
+      본 도구는 일반적인 슬래브 배치의 <strong>간편 확인용</strong>입니다.
+      실제 시공 전 자격을 갖춘 기술자의 구조계산서 검토를 받으십시오. (KCS 14 20 12 1.5)
+    </p>
+    <!--
+      제작정보(출처 표시) — 본 소프트웨어를 만들고 운영하는 주체이며,
+      이 문서를 작성하거나 검토한 주체가 아니다.
+      전문 구조검토를 거친 문서로 오인되지 않도록 위 안내문 바로 아래에 둔다.
+    -->
+    <p class="produced-by">제작 · 운영 : 아인산업</p>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

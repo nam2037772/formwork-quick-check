@@ -1,0 +1,16 @@
+{
+  "name": "formwork-quick-check",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "거푸집·동바리 간편 구조검토 (슬래브 + 파이프서포트)",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "serve": "node scripts/serve.mjs"
+  },
+  "devDependencies": {
+    "happy-dom": "^20.11.1",
+    "vitest": "^3.2.4"
+  }
+}
