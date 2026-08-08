@@ -14,6 +14,15 @@ import {
   PIPE_SUPPORT_SPLICE_RULE,
   SCOPE_LIMITS,
 } from './standards.js';
+import { reviewWall } from './wall/engine-wall.js';
+import { renderWallReport } from './wall/report-wall.js';
+import {
+  EUROFORM_PANELS,
+  FORM_TIES,
+  WALE_SECTIONS,
+  ADDITIVE_FACTORS,
+  WALL_DEFAULTS,
+} from './wall/standards-wall.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => {
@@ -578,11 +587,175 @@ function renderScopeNotes(result) {
   );
 }
 
+// ─────────────────────────────────────────────
+// 벽체 유로폼 — 입력 수집과 결과 표시만 한다 (계산은 wall/engine-wall.js)
+// ─────────────────────────────────────────────
+
+const WALL_INPUT_DEFAULTS = {
+  wallHeight: WALL_DEFAULTS.wallHeight_m,
+  wallPourRate: WALL_DEFAULTS.pourRate_mph,
+  wallTemperature: WALL_DEFAULTS.temperature_C,
+  wallConcreteType: WALL_DEFAULTS.concreteType,
+  wallPanel: WALL_DEFAULTS.panelKey,
+  wallRibSpacing: '', // 비우면 선택한 유로폼 규격의 기준값을 쓴다
+  wallWaleSpacing: WALL_DEFAULTS.waleSpacing_mm,
+  wallTieSpacingH: WALL_DEFAULTS.tieSpacingH_mm,
+  wallTieType: WALL_DEFAULTS.tieType,
+  wallThickness: WALL_DEFAULTS.wallThickness_mm,
+  wallLongSide: WALL_DEFAULTS.wallLongSide_m,
+  wallAdditive: WALL_DEFAULTS.additive,
+  wallSlump: WALL_DEFAULTS.slump_mm,
+  wallWaleKey: WALL_DEFAULTS.waleKey,
+  wallWalePieces: WALL_DEFAULTS.walePieces,
+  wallWaleFb: '',
+  wallWaleFs: '',
+  wallGrade: WALL_DEFAULTS.grade,
+};
+
+function fillWallOptions() {
+  $('wallConcreteType').innerHTML = Object.entries(CONCRETE_TYPES)
+    .map(([k, v]) => `<option value="${k}">${v.label} (${v.unitWeight} kN/m³)</option>`)
+    .join('');
+
+  $('wallPanel').innerHTML = EUROFORM_PANELS.map(
+    (p) => `<option value="${p.key}" data-rib="${p.ribSpacing_mm}">${p.label}</option>`,
+  ).join('');
+
+  $('wallTieType').innerHTML = FORM_TIES.map(
+    (t) => `<option value="${t.key}">${t.label} — 인장하중 ${t.tensileLoad_kN} kN</option>`,
+  ).join('');
+
+  $('wallWaleKey').innerHTML = WALE_SECTIONS.map((s) => `<option value="${s.key}">${s.label}</option>`).join('');
+
+  $('wallAdditive').innerHTML = Object.entries(ADDITIVE_FACTORS)
+    .map(([k, v]) => `<option value="${k}">Cc ${v.value.toFixed(1)} — ${v.label}</option>`)
+    .join('');
+
+  $('wallGrade').innerHTML = Object.entries(SURFACE_GRADES)
+    .map(([k, v]) => `<option value="${k}">${v.label}</option>`)
+    .join('');
+}
+
+function applyWallDefaults() {
+  for (const [id, value] of Object.entries(WALL_INPUT_DEFAULTS)) {
+    if ($(id)) $(id).value = String(value);
+  }
+  syncWallPanel(); // 리브 간격은 선택한 유로폼 규격의 기준값으로 채운다
+  syncWallDerived();
+}
+
+/** 폼타이 수직간격은 띠장 수직간격에서 자동 연동 (독립 입력이 아니다) */
+function syncWallDerived() {
+  $('wallTieSpacingV').textContent = $('wallWaleSpacing').value || '—';
+}
+
+/** 유로폼 규격을 바꾸면 그 제품의 기준 리브 간격을 채워준다 */
+function syncWallPanel() {
+  const opt = $('wallPanel').selectedOptions[0];
+  if (opt?.dataset.rib) $('wallRibSpacing').value = opt.dataset.rib;
+}
+
+function readWallInput() {
+  const num = (id) => Number($(id).value);
+  const optionalNum = (id) => {
+    const raw = $(id).value.trim();
+    return raw === '' ? undefined : Number(raw);
+  };
+
+  return {
+    wallHeight_m: num('wallHeight'),
+    wallThickness_mm: num('wallThickness'),
+    wallLongSide_m: num('wallLongSide'),
+    pourRate_mph: num('wallPourRate'),
+    temperature_C: num('wallTemperature'),
+    concreteType: $('wallConcreteType').value,
+    additive: $('wallAdditive').value,
+    slump_mm: num('wallSlump'),
+    panelKey: $('wallPanel').value,
+    ribSpacing_mm: optionalNum('wallRibSpacing'),
+    waleSpacing_mm: num('wallWaleSpacing'),
+    tieSpacingH_mm: num('wallTieSpacingH'),
+    waleKey: $('wallWaleKey').value,
+    walePieces: num('wallWalePieces'),
+    waleAllowableBending_MPa: optionalNum('wallWaleFb'),
+    waleAllowableShear_MPa: optionalNum('wallWaleFs'),
+    tieType: $('wallTieType').value,
+    grade: $('wallGrade').value,
+  };
+}
+
+function validateWall(input) {
+  const errors = [];
+  const req = [
+    ['wallHeight_m', '벽체 높이'],
+    ['pourRate_mph', '콘크리트 타설속도'],
+    ['waleSpacing_mm', '띠장 수직간격'],
+    ['tieSpacingH_mm', '폼타이 수평간격'],
+    ['wallLongSide_m', '벽체 장변 길이'],
+    ['slump_mm', '슬럼프'],
+    ['walePieces', '띠장 본수'],
+  ];
+  for (const [key, label] of req) {
+    if (!Number.isFinite(input[key]) || input[key] <= 0) errors.push(`${label}을(를) 입력하십시오.`);
+  }
+  if (!Number.isFinite(input.temperature_C)) errors.push('콘크리트 온도를 입력하십시오.');
+  else if (input.temperature_C <= -18) errors.push('콘크리트 온도는 -18℃보다 높아야 합니다 (측압식 분모 T+18).');
+  if (input.ribSpacing_mm !== undefined && !(input.ribSpacing_mm > 0)) {
+    errors.push('패널 리브 간격은 0보다 커야 합니다.');
+  }
+  return errors;
+}
+
 // ── 이벤트 ────────────────────────────────────
 fillOptions();
 applyDefaults();
+fillWallOptions();
+applyWallDefaults();
 
 $('bearerSpacing').addEventListener('input', syncDerived);
+$('wallWaleSpacing').addEventListener('input', syncWallDerived);
+$('wallPanel').addEventListener('change', syncWallPanel);
+
+// ── 검토 대상 전환 (슬래브 / 벽체) ─────────────
+function setMode(mode) {
+  const isWall = mode === 'wall';
+  $('slab-panel').hidden = isWall;
+  $('wall-panel').hidden = !isWall;
+  for (const [id, active] of [['mode-slab', !isWall], ['mode-wall', isWall]]) {
+    $(id).classList.toggle('is-active', active);
+    $(id).setAttribute('aria-selected', String(active));
+  }
+}
+$('mode-slab').addEventListener('click', () => setMode('slab'));
+$('mode-wall').addEventListener('click', () => setMode('wall'));
+
+$('wall-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = readWallInput();
+  const errors = validateWall(input);
+  const box = $('wall-result');
+
+  if (errors.length) {
+    box.hidden = false;
+    box.innerHTML = `<div class="scope-warning"><h3>입력 확인</h3>${errors
+      .map((m) => `<p>${m}</p>`)
+      .join('')}</div>`;
+    return;
+  }
+
+  try {
+    renderWallReport(box, reviewWall(input));
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    box.hidden = false;
+    box.innerHTML = `<div class="scope-warning"><h3>계산 오류</h3><p>${err.message}</p></div>`;
+  }
+});
+
+$('wall-reset-btn').addEventListener('click', () => {
+  applyWallDefaults();
+  $('wall-result').hidden = true;
+});
 
 $('review-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -614,7 +787,7 @@ $('reset-btn').addEventListener('click', () => {
 // 접힌 <details> 는 인쇄되지 않으므로 인쇄 직전에 모두 펼친다
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('beforeprint', () => {
-    document.querySelectorAll('#result details').forEach((d) => {
+    document.querySelectorAll('#result details, #wall-result details').forEach((d) => {
       d.open = true;
     });
   });

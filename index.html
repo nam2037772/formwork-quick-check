@@ -9,11 +9,21 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>거푸집·동바리 간편 구조검토</h1>
-    <p>현장 배치가 적정한지 빠르게 확인합니다. <span class="scope">슬래브 거푸집 + 파이프서포트 동바리</span></p>
+    <h1>거푸집 간편 구조검토</h1>
+    <p>현장 배치가 적정한지 빠르게 확인합니다. 검토 대상을 먼저 선택하십시오.</p>
+    <nav class="mode-tabs" role="tablist" aria-label="검토 대상">
+      <button type="button" id="mode-slab" class="mode-tab is-active" role="tab" aria-selected="true" aria-controls="slab-panel">
+        슬래브 거푸집·동바리
+      </button>
+      <button type="button" id="mode-wall" class="mode-tab" role="tab" aria-selected="false" aria-controls="wall-panel">
+        벽체 유로폼
+      </button>
+    </nav>
   </header>
 
   <main>
+   <div id="slab-panel" role="tabpanel" aria-labelledby="mode-slab">
+    <p class="mode-scope"><span class="scope">슬래브 거푸집 + 파이프서포트 동바리</span></p>
     <form id="review-form" novalidate>
       <section class="card">
         <h2><span class="num">①</span> 슬래브</h2>
@@ -118,6 +128,133 @@
     </form>
 
     <div id="result" class="result" hidden aria-live="polite"></div>
+   </div>
+
+   <!-- ── 벽체 유로폼 ───────────────────────────────────────── -->
+   <div id="wall-panel" role="tabpanel" aria-labelledby="mode-wall" hidden>
+    <p class="mode-scope">
+      <span class="scope">벽체 유로폼 + 수평 띠장 + 폼타이</span>
+      <small>측압 → 유로폼 → 띠장 → 폼타이 경로만 검토합니다 (전도 안정성·버팀대는 범위 밖)</small>
+    </p>
+
+    <form id="wall-form" novalidate>
+      <section class="card">
+        <h2><span class="num">①</span> 벽체·콘크리트 조건</h2>
+        <div class="grid">
+          <label>
+            벽체 높이 H
+            <span class="field"><input type="number" id="wallHeight" value="3.0" min="0.3" max="15" step="0.1" inputmode="decimal" /><em>m</em></span>
+            <small class="hint">1회 타설높이. 측압식 분기(4.2m)와 정수압 상한에 쓰입니다</small>
+          </label>
+          <label>
+            콘크리트 타설속도 R
+            <span class="field"><input type="number" id="wallPourRate" value="1.0" min="0.1" max="10" step="0.1" inputmode="decimal" /><em>m/hr</em></span>
+          </label>
+          <label>
+            콘크리트 온도 T
+            <span class="field"><input type="number" id="wallTemperature" value="20" min="0" max="40" step="1" inputmode="numeric" /><em>℃</em></span>
+            <small class="hint">계절 기준 — 동절기 15 / 춘추절기 20 / 하절기 25</small>
+          </label>
+          <label>
+            콘크리트 종류
+            <span class="field"><select id="wallConcreteType"></select></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">②</span> 유로폼</h2>
+        <div class="grid">
+          <label>
+            유로폼 규격
+            <span class="field"><select id="wallPanel"></select></span>
+          </label>
+          <label>
+            패널 리브 간격
+            <span class="field"><input type="number" id="wallRibSpacing" value="290" min="50" max="1200" step="10" inputmode="numeric" /><em>mm</em></span>
+            <small class="hint">면판(합판)의 지간. 제품 실측값을 확인해 입력하십시오</small>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">③</span> 띠장 · 폼타이</h2>
+        <div class="grid">
+          <label>
+            띠장 수직간격
+            <span class="field"><input type="number" id="wallWaleSpacing" value="600" min="100" max="1500" step="50" inputmode="numeric" /><em>mm</em></span>
+          </label>
+          <label>
+            폼타이 수평간격
+            <span class="field"><input type="number" id="wallTieSpacingH" value="600" min="100" max="1500" step="50" inputmode="numeric" /><em>mm</em></span>
+          </label>
+          <label class="derived">
+            폼타이 수직간격 <small>(자동)</small>
+            <span class="field"><output id="wallTieSpacingV">600</output><em>mm</em></span>
+            <small class="hint">폼타이는 띠장 위치에 물리므로 띠장 수직간격과 같습니다</small>
+          </label>
+          <label>
+            폼타이 종류
+            <span class="field"><select id="wallTieType"></select></span>
+          </label>
+        </div>
+      </section>
+
+      <details class="card advanced">
+        <summary>고급 설정 <small>(기본값으로 계산 가능합니다)</small></summary>
+        <div class="grid">
+          <label>
+            벽체 두께 t
+            <span class="field"><input type="number" id="wallThickness" value="300" min="100" max="2000" step="50" inputmode="numeric" /><em>mm</em></span>
+            <small class="hint">측압식에는 들어가지 않습니다 (조립도·폼타이 길이용)</small>
+          </label>
+          <label>
+            벽체 장변 길이
+            <span class="field"><input type="number" id="wallLongSide" value="5.0" min="0.3" max="100" step="0.1" inputmode="decimal" /><em>m</em></span>
+            <small class="hint">2m 미만이면 기둥 거푸집 검토 대상입니다</small>
+          </label>
+          <label>
+            시멘트·첨가물 <small>(계수 Cc)</small>
+            <span class="field"><select id="wallAdditive"></select></span>
+          </label>
+          <label>
+            슬럼프
+            <span class="field"><input type="number" id="wallSlump" value="150" min="50" max="300" step="10" inputmode="numeric" /><em>mm</em></span>
+            <small class="hint">175mm 초과 시 상세식 적용불가 (정수압으로 대체)</small>
+          </label>
+          <label>
+            띠장 규격
+            <span class="field"><select id="wallWaleKey"></select></span>
+          </label>
+          <label>
+            띠장 본수
+            <span class="field"><input type="number" id="wallWalePieces" value="2" min="1" max="4" step="1" inputmode="numeric" /><em>본</em></span>
+          </label>
+          <label>
+            띠장 허용휨응력 fb
+            <span class="field"><input type="number" id="wallWaleFb" placeholder="미확정" min="1" max="400" step="1" inputmode="decimal" /><em>MPa</em></span>
+            <small class="hint">비우면 검토보류. 설계기준값 또는 시험성적서 값을 입력하십시오</small>
+          </label>
+          <label>
+            띠장 허용전단응력 fs
+            <span class="field"><input type="number" id="wallWaleFs" placeholder="미확정" min="1" max="300" step="1" inputmode="decimal" /><em>MPa</em></span>
+            <small class="hint">비우면 검토보류</small>
+          </label>
+          <label>
+            표면 등급
+            <span class="field"><select id="wallGrade"></select></span>
+          </label>
+        </div>
+      </details>
+
+      <div class="actions">
+        <button type="submit" id="wall-submit-btn">구조검토</button>
+        <button type="button" id="wall-reset-btn" class="ghost">기본값</button>
+      </div>
+    </form>
+
+    <div id="wall-result" class="result" hidden aria-live="polite"></div>
+   </div>
   </main>
 
   <footer>

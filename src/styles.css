@@ -11,6 +11,9 @@
   --warn-bg: #fdf3e2;
   --fail: #c0362c;
   --fail-bg: #fdecea;
+  /* 검토보류 — 근거 성능값 미확보. PASS/FAIL 과 시각적으로 구분한다 */
+  --pending: #4b5563;
+  --pending-bg: #eef0f3;
   --radius: 12px;
 }
 
@@ -35,6 +38,23 @@ main, .app-header, footer { max-width: 720px; margin: 0 auto; padding: 0 1rem; }
 .app-header .scope {
   display: inline-block; margin-left: 0.25rem; padding: 0.1rem 0.5rem;
   background: #e8eefb; color: #2b4f9e; border-radius: 999px; font-size: 0.78rem;
+}
+
+/* 검토 대상 전환 탭 */
+.mode-tabs { display: flex; gap: 0.4rem; margin-top: 0.9rem; }
+.mode-tab {
+  flex: 1; padding: 0.6rem 0.5rem;
+  font-size: 0.92rem; font-weight: 700; font-family: inherit;
+  color: var(--muted); background: #fff;
+  border: 1px solid #cdd2da; border-radius: 10px; cursor: pointer;
+}
+.mode-tab.is-active { color: #fff; background: var(--accent); border-color: var(--accent); }
+.mode-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.mode-scope { margin: 0.9rem 0 0.6rem; font-size: 0.82rem; color: var(--muted); }
+.mode-scope .scope {
+  display: inline-block; padding: 0.1rem 0.5rem; margin-right: 0.4rem;
+  background: #e8eefb; color: #2b4f9e; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
 }
 
 /* ── 입력 ─────────────────────────────── */
@@ -114,6 +134,8 @@ button.ghost { flex: 0 0 auto; background: #fff; color: var(--muted); border: 1p
 .verdict.PASS { background: var(--pass-bg); border-color: #b5e0cc; color: var(--pass); }
 .verdict.WARN { background: var(--warn-bg); border-color: #f0d9ab; color: var(--warn); }
 .verdict.FAIL { background: var(--fail-bg); border-color: #f2c2bd; color: var(--fail); }
+.verdict.PENDING { background: var(--pending-bg); border-color: #ccd2da; color: var(--pending); }
+.verdict.NOT_APPLICABLE { background: var(--fail-bg); border-color: #f2c2bd; color: var(--fail); }
 
 .verdict-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.85rem; }
 .verdict-split div {
@@ -123,7 +145,8 @@ button.ghost { flex: 0 0 auto; background: #fff; color: var(--muted); border: 1p
   color: var(--ink);
 }
 .verdict-split strong { display: block; font-size: 0.76rem; color: var(--muted); font-weight: 600; }
-.verdict-split span { font-size: 0.98rem; font-weight: 700; }
+.verdict-split span { display: block; font-size: 0.98rem; font-weight: 700; }
+.verdict-split small { display: block; color: var(--muted); }
 
 .scope-warning {
   border-radius: var(--radius);
@@ -152,9 +175,25 @@ button.ghost { flex: 0 0 auto; background: #fff; color: var(--muted); border: 1p
 .summary .nums { color: var(--muted); font-size: 0.85rem; flex: 1; }
 .summary .nums b { color: var(--ink); font-weight: 600; }
 .summary .tag { font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.summary li.PENDING { border-left-color: var(--pending); }
 .summary li.PASS .tag { color: var(--pass); }
 .summary li.WARN .tag { color: var(--warn); }
 .summary li.FAIL .tag { color: var(--fail); }
+.summary li.PENDING .tag { color: var(--pending); }
+
+/* 검토보류 안내 — 무엇이 없어서 판정할 수 없는지 밝힌다 */
+.pending-note {
+  background: var(--pending-bg); border: 1px solid #ccd2da; border-radius: 10px;
+  padding: 0.7rem 0.85rem; margin: 0.5rem 0 0.3rem;
+}
+.pending-note p { margin: 0 0 0.3rem; font-size: 0.88rem; }
+.pending-note ul { margin: 0.3rem 0; padding-left: 1.15rem; font-size: 0.85rem; }
+.pending-note .src { font-size: 0.78rem; color: var(--muted); margin-bottom: 0; }
+
+/* 개선안 — 조정이 필요한 항목과 여유 정보를 구분한다 */
+.fix.fix-info { border-left-color: var(--muted); }
+.fix.fix-info h4 { color: var(--muted); }
+.fix .src-line { margin-top: 0.15rem; }
 
 /* 설치기준 (수평연결재) */
 .install {
@@ -273,6 +312,7 @@ table.assembly-table td { text-align: left; font-variant-numeric: tabular-nums; 
 .calc-verdict.PASS { color: var(--pass); }
 .calc-verdict.WARN { color: var(--warn); }
 .calc-verdict.FAIL { color: var(--fail); }
+.calc-verdict.PENDING { color: var(--pending); }
 
 table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 table th, table td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); }
@@ -294,6 +334,8 @@ table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .badge.verified { background: #e6f5ee; color: var(--pass); }
 .badge.derived { background: #e8eefb; color: #2b4f9e; }
 .badge.candidate { background: var(--warn-bg); color: var(--warn); }
+.badge.product { background: #f0e9fb; color: #5b3fa0; }
+.badge.pending { background: var(--pending-bg); color: var(--pending); }
 .src-line { font-size: 0.76rem; color: var(--muted); margin: 0.3rem 0 0; }
 .src-line.caution { color: var(--warn); font-weight: 600; }
 .src-list { margin: 0.15rem 0 0; padding-left: 1.4rem; font-size: 0.76rem; color: var(--muted); }
@@ -314,7 +356,13 @@ footer .produced-by { margin-top: 0.5rem; font-size: 0.74rem; color: var(--muted
 @media print {
   @page { margin: 15mm; }
   body { background: #fff; }
-  form, .actions, .print-actions { display: none; }
+  form, .actions, .print-actions, .mode-tabs, .mode-scope { display: none; }
+  /* 선택하지 않은 검토 대상은 인쇄하지 않는다 (hidden 속성 유지) */
+  #slab-panel[hidden], #wall-panel[hidden] { display: none !important; }
+  .app-header { display: none; }
+  .overview h4 { font-size: 0.88rem; margin: 0.9rem 0 0.35rem; }
+  .pending-note { break-inside: avoid; page-break-inside: avoid; border-color: #999; }
+  .fix { break-inside: avoid; page-break-inside: avoid; }
 
   /* 보고서 꼬리말 — 마지막 페이지 하단에 안내문·적용기준·제작정보를 한 덩어리로 둔다.
      break-inside:avoid 로 제작정보만 다음 장에 홀로 넘어가지 않게 한다.
